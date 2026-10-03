@@ -99,6 +99,7 @@ target_link_libraries(kano_backlog_ops
       ZLIB::ZLIB
     PUBLIC 
       kano::backlog_core
+      KanoInfra::process
       ${_sqlite3_target}
       ${_jsoncpp_target}
       tomlplusplus::tomlplusplus

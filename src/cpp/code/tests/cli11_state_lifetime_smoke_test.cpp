@@ -414,9 +414,13 @@ int main() {
             "src/cpp/code/apps/kano_backlog_cli/main.cpp";
         const auto inventory = audit_cli11_lifetimes(source_path);
         // KOB-TSK-0164 adds three arena-retained bindings for the create
-        // request digest and the two guarded Ready digests.
+        // request digest and the two guarded Ready digests, and KOB-BUG-0097
+        // adds seven bindings retained by the shared command state:
+        // incoming-ref, max-items, max-tree-entries, max-item-bytes,
+        // max-total-bytes, timeout-ms and format. Audited count before both
+        // changes: 762; combined baseline: 762 + 3 + 7 = 772.
         expect(
-            inventory.total == 765,
+            inventory.total == 772,
             "CLI11 binding inventory changed (actual " +
                 std::to_string(inventory.total) +
                 "); review every added or removed binding and update the audited baseline");

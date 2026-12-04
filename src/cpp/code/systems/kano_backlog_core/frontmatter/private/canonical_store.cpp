@@ -346,6 +346,11 @@ std::optional<std::filesystem::path> normalized_absolute_path(const std::filesys
     if (ec) {
         return std::nullopt;
     }
+    const auto existing = std::filesystem::canonical(absolute, ec);
+    if (!ec) {
+        return existing;
+    }
+    // Missing suffixes still need the containment check used by writes.
     const auto normalized = std::filesystem::weakly_canonical(absolute, ec);
     if (ec) {
         return std::nullopt;
@@ -990,12 +995,11 @@ BacklogItem CanonicalStore::read_metadata_bounded(
     if (!is_inside_path(item_path, product_root_)) {
         throw ParseError(item_path, "Item path is outside active product root");
     }
-    if (!std::filesystem::exists(item_path)) {
-        throw ItemNotFoundError(item_path);
-    }
-
     std::ifstream input(item_path, std::ios::binary);
     if (!input.is_open()) {
+        if (!std::filesystem::exists(item_path)) {
+            throw ItemNotFoundError(item_path);
+        }
         throw ParseError(item_path, "Failed to open file");
     }
 

@@ -6,6 +6,7 @@
 #include <cctype>
 #include <iomanip>
 #include <iostream>
+#include <mutex>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -59,12 +60,16 @@ inline void emit_mutation_span(const std::string& name, double duration_ms, cons
     if (!mutation_timing_enabled()) {
         return;
     }
-    std::cerr << "KOB_TIMING {\"span\":\"" << escape_json_string(name)
-              << "\",\"duration_ms\":" << std::fixed << std::setprecision(3) << duration_ms;
+    std::ostringstream line;
+    line << "KOB_TIMING {\"span\":\"" << escape_json_string(name)
+         << "\",\"duration_ms\":" << std::fixed << std::setprecision(3) << duration_ms;
     if (!detail.empty()) {
-        std::cerr << ",\"detail\":\"" << escape_json_string(detail) << "\"";
+        line << ",\"detail\":\"" << escape_json_string(detail) << "\"";
     }
-    std::cerr << "}\n";
+    line << "}\n";
+    static std::recursive_mutex sink_mutex;
+    const std::lock_guard lock(sink_mutex);
+    std::cerr << line.str();
 }
 
 class ScopedMutationSpan {

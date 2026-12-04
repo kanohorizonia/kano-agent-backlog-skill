@@ -6,7 +6,9 @@
 #include "kano/backlog_core/validation/validator.hpp"
 #include "kano/backlog_ops/templates/template_ops.hpp"
 #include <algorithm>
+#include <atomic>
 #include <fstream>
+#include <future>
 #include <iomanip>
 #include <chrono>
 #include <ctime>
@@ -1653,17 +1655,26 @@ struct CreateRequestScanBudget {
     static constexpr std::size_t maximum_item_bytes = 64 * 1024;
     static constexpr std::size_t maximum_total_bytes = 128 * 1024 * 1024;
     static constexpr std::size_t maximum_files = 32768;
-    const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
+    const std::chrono::steady_clock::time_point deadline =
+        std::chrono::steady_clock::now() + std::chrono::seconds(25);
     std::size_t files = 0;
     std::size_t bytes = 0;
 
+    bool deadline_reached() const {
+        return std::chrono::steady_clock::now() >= deadline;
+    }
+
     void check() const {
-        if (files >= maximum_files || bytes >= maximum_total_bytes ||
-            std::chrono::steady_clock::now() - started >= std::chrono::seconds(25)) {
+        if (files >= maximum_files || bytes >= maximum_total_bytes || deadline_reached()) {
             throw std::runtime_error(
                 "item_create.request_scan_budget_exceeded: canonical request verification did not complete; no new item allocated");
         }
     }
+};
+
+struct CreateRequestScanEntry {
+    std::optional<BacklogItem> item;
+    std::size_t bytes_read = 0;
 };
 
 template <typename Visitor>
@@ -1672,27 +1683,62 @@ void visit_create_request_metadata(
     CreateRequestScanBudget& budget,
     Visitor&& visitor
 ) {
+    constexpr std::size_t maximum_batch_size = 128;
+    constexpr std::size_t maximum_workers = 8;
     budget.check();
-    CanonicalStore candidate_store(root);
-    for (const auto& path : candidate_store.list_items()) {
+    const CanonicalStore candidate_store(root);
+    const auto paths = candidate_store.list_items();
+    for (std::size_t offset = 0; offset < paths.size();) {
         budget.check();
-        BacklogItem candidate;
-        try {
-            std::size_t bytes_read = 0;
-            candidate = candidate_store.read_metadata_bounded(
-                path, std::min(CreateRequestScanBudget::maximum_item_bytes,
-                    CreateRequestScanBudget::maximum_total_bytes - budget.bytes), &bytes_read);
-            budget.bytes += bytes_read;
-            ++budget.files;
-        } catch (const std::exception&) {
-            throw std::runtime_error(
-                "item_create.request_scan_unreadable: cannot verify bounded canonical frontmatter at " +
-                path_for_diagnostic(path, root));
+        const auto remaining_bytes = CreateRequestScanBudget::maximum_total_bytes - budget.bytes;
+        const auto item_byte_limit = std::min(CreateRequestScanBudget::maximum_item_bytes, remaining_bytes);
+        // Reserve each read's full cap before starting the batch. Near the
+        // aggregate limit a single read uses only the remaining allowance.
+        const auto batch_size = std::min({maximum_batch_size, paths.size() - offset,
+            CreateRequestScanBudget::maximum_files - budget.files, remaining_bytes / item_byte_limit});
+        std::vector<CreateRequestScanEntry> entries(batch_size);
+        std::atomic<std::size_t> next{0};
+        const auto read_entries = [&]() {
+            while (true) {
+                const auto index = next.fetch_add(1, std::memory_order_relaxed);
+                if (index >= entries.size() || budget.deadline_reached()) {
+                    return;
+                }
+                auto& entry = entries[index];
+                try {
+                    entry.item = candidate_store.read_metadata_bounded(
+                        paths[offset + index], item_byte_limit, &entry.bytes_read);
+                } catch (const std::exception&) {
+                    // Treat any failed read as unreadable in traversal order below.
+                }
+            }
+        };
+        std::vector<std::future<void>> workers;
+        for (std::size_t worker = 1; worker < std::min(maximum_workers, batch_size); ++worker) {
+            workers.push_back(std::async(std::launch::async, read_entries));
         }
-        visitor(std::move(candidate));
+        read_entries();
+        for (auto& worker : workers) {
+            worker.get();
+        }
+
+        // Apply evidence in the original traversal order once reads have joined.
+        for (std::size_t index = 0; index < entries.size(); ++index) {
+            budget.check();
+            auto& entry = entries[index];
+            if (!entry.item) {
+                throw std::runtime_error(
+                    "item_create.request_scan_unreadable: cannot verify bounded canonical frontmatter at " +
+                    path_for_diagnostic(paths[offset + index], root));
+            }
+            budget.bytes += entry.bytes_read;
+            ++budget.files;
+            visitor(std::move(*entry.item));
+        }
+        offset += entries.size();
     }
     // Include a slow final read, before using its result for admission.
-    if (std::chrono::steady_clock::now() - budget.started >= std::chrono::seconds(25)) {
+    if (budget.deadline_reached()) {
         throw std::runtime_error("item_create.request_scan_budget_exceeded: canonical request verification deadline exceeded");
     }
 }
@@ -1863,7 +1909,7 @@ std::optional<BacklogItem> find_created_request(
         }
     }
     // A slow final read must not slip through the deadline into allocation.
-    if (std::chrono::steady_clock::now() - budget.started >= std::chrono::seconds(25)) {
+    if (budget.deadline_reached()) {
         throw std::runtime_error("item_create.request_scan_budget_exceeded: canonical request verification deadline exceeded");
     }
     return found;

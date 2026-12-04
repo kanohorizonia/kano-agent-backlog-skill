@@ -432,6 +432,97 @@ void test_linked_create_registry_scope(const std::filesystem::path& root) {
     }, "item_create.worktree_registry_incomplete", "a locked missing checkout cannot be treated as prunable");
 }
 
+#ifdef __linux__
+void test_windows_registry_mounts(const std::filesystem::path& root) {
+    using kano::backlog_core::CanonicalStore;
+    using kano::backlog_core::ItemType;
+    using kano::backlog_ops::BacklogIndex;
+    using kano::backlog_ops::WorkitemOps;
+    const auto primary = root / "primary";
+    const auto linked = root / "linked";
+    const auto fallback = root / "fallback";
+    const auto common = primary / ".git";
+    const auto registration = common / "worktrees" / "linked";
+    const auto primary_product = primary / "products" / "fixture";
+    const auto linked_product = linked / "products" / "fixture";
+    const auto ledger = common / "kano" / "backlog-id-reservations.db";
+    const auto config = root / "windows-path-map.json";
+
+    const auto mapping = [&](bool include_fallback) {
+        std::ostringstream json;
+        json << "{\"C:/backlog\":" << std::quoted(primary.string())
+             << ",\"D:/storage/shared\":" << std::quoted(linked.string());
+        if (include_fallback) {
+            json << ",\"D:/storage\":" << std::quoted(fallback.string());
+        }
+        return json.str() + "}";
+    };
+
+    write_text(registration / "gitdir", "d:\\Storage\\Shared\\.git\n");
+    write_text(registration / "commondir", "../..\n");
+    write_text(linked / ".git", "gitdir: c:/BACKLOG/.git/worktrees/linked\n");
+    std::filesystem::create_directories(fallback);
+    CanonicalStore linked_store(linked_product);
+    auto linked_witness = linked_store.create("MAP", ItemType::Task, "Linked-only witness", 32);
+    linked_store.write(linked_witness);
+
+    BacklogIndex index(primary / ".cache" / "index" / "backlog.db", "fixture", primary_product);
+    const auto create = [&] {
+        const std::string title = "Mapped registry child";
+        return WorkitemOps::create_item(index, primary_product, "MAP", ItemType::Task, title, "codex",
+            std::nullopt, "P2", {}, "general", "backlog", std::nullopt, std::nullopt,
+            "", "", duplicate_admission(title), "mapped-request");
+    };
+    const auto reject = [&](const std::string& message) {
+        expect_throws_contains(create, "item_create.worktree_registry_incomplete", message);
+        expect(!std::filesystem::exists(ledger) && CanonicalStore(primary_product).list_items().empty(),
+            "mapped registry refusal must precede durable allocation");
+    };
+
+    expect(::setenv("KOB_WORKTREE_WINDOWS_PATH_MAP_FILE", config.c_str(), 1) == 0,
+        "test must configure the isolated map");
+    reject("a missing mapping file must fail closed");
+    write_text(config, "{");
+    reject("malformed mapping must fail closed");
+    write_text(config, "{\"C:/backlog\":\"/one\",\"c:/BACKLOG\":\"/two\"}");
+    reject("case-equivalent mapping prefixes are ambiguous");
+    write_text(config, mapping(false));
+    write_text(registration / "gitdir", "D:/storage/shared-else/.git\n");
+    reject("mapping must match a complete path component");
+    write_text(registration / "gitdir", "D:storage/shared/.git\n");
+    reject("a drive-relative pointer must fail closed");
+    write_text(registration / "gitdir", "//host/share/.git\n");
+    reject("a foreign UNC pointer must fail closed");
+    write_text(registration / "gitdir", "D:/storage/shared/../shared/.git\n");
+    reject("a traversing pointer must fail closed");
+    write_text(registration / "gitdir", "D:/storage/shared/absent/.git\n");
+    reject("an unlocked missing mapped checkout cannot be classified as prunable");
+
+    write_text(config, mapping(true));
+    std::filesystem::create_directory_symlink(linked, fallback / "via-link");
+    write_text(registration / "gitdir", "D:/storage/via-link/.git\n");
+    reject("a map-relative symlink cannot substitute a checkout outside the mount");
+    write_text(registration / "gitdir", "d:\\Storage\\Shared\\.git\n");
+    write_text(linked / ".git", "gitdir: c:/BACKLOG/.git/worktrees\n");
+    reject("a visible backlink must resolve to its own registration directory");
+    write_text(linked / ".git", "gitdir: c:/BACKLOG/.git/worktrees/linked\n");
+    write_text(registration / "commondir", "C:/backlog/.git/worktrees\n");
+    reject("the registration must resolve to the same Git common directory");
+    write_text(registration / "commondir", "../..\n");
+
+    const auto item = create();
+    expect(item.id == "MAP-TSK-0033" && !item.uid.empty() && item.read_after_write,
+        "verified longest-prefix mapping must allocate beyond the linked-only item");
+    write_text(registration / "commondir", "C:/backlog/.git\n");
+    const auto replay = create();
+    expect(replay.id == item.id && replay.uid == item.uid && replay.idempotent_replay &&
+        CanonicalStore(primary_product).list_items().size() == 1 &&
+        linked_store.list_items().size() == 1,
+        "an absolute mapped common-dir pointer must preserve the original allocation and receipt");
+    expect(::unsetenv("KOB_WORKTREE_WINDOWS_PATH_MAP_FILE") == 0, "test map must be cleared");
+}
+#endif
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -451,6 +542,9 @@ int main(int argc, char** argv) {
         if (argc == 2 && std::string_view(argv[1]) == "--sibling-projection") {
             test_registered_sibling_projection(root);
             test_linked_create_registry_scope(root / "registry");
+#ifdef __linux__
+            test_windows_registry_mounts(root / "windows-registry");
+#endif
             std::filesystem::remove_all(root);
             return 0;
         }

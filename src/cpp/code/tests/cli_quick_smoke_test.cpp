@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <atomic>
 #include <cstdlib>
 #include <chrono>
 #include <filesystem>
@@ -18,7 +19,7 @@
 
 namespace {
 
-int g_command_step = 0;
+std::atomic<int> g_command_step{0};
 
 void expect(bool condition, const std::string& message) {
     if (!condition) {
@@ -483,6 +484,35 @@ void verify_dirty_diverged_local_create(
     expect(read_text(child["path"].asString()).find(
         "parent: " + parent["id"].asString()) != std::string::npos,
         "dirty/diverged child readback must preserve parent identity");
+
+    const auto create_distinct = [&](const std::string& title, const std::string& key,
+                                     const std::filesystem::path& output) {
+        return run_command_capture(binary, with_duplicate_admission({
+            "-p", checkout.string(), "-P", "diverged-product", "workitem", "create", "-t", "task",
+            "--title", title, "--agent", "tester", "--parent", parent["id"].asString(),
+            "--idempotency-key", key, "--format", "json"}, title), output);
+    };
+    const auto first_output = test_root / "diverged-concurrent-first.json";
+    const auto second_output = test_root / "diverged-concurrent-second.json";
+    auto first_create = std::async(std::launch::async, create_distinct,
+        "Concurrent first child", "diverged-concurrent-first", first_output);
+    auto second_create = std::async(std::launch::async, create_distinct,
+        "Concurrent second child", "diverged-concurrent-second", second_output);
+    expect_command_capture_success(first_create.get(), first_output, "first concurrent local create failed");
+    expect_command_capture_success(second_create.get(), second_output, "second concurrent local create failed");
+    const auto first_item = read_json(first_output);
+    const auto second_item = read_json(second_output);
+    const auto first_id = first_item["id"].asString();
+    const auto second_id = second_item["id"].asString();
+    const auto first_uid = first_item["uid"].asString();
+    const auto second_uid = second_item["uid"].asString();
+    expect(first_item["read_after_write"].asBool() && second_item["read_after_write"].asBool() &&
+        !first_id.empty() && !second_id.empty() && first_id != second_id &&
+        !first_uid.empty() && !second_uid.empty() && first_uid != second_uid,
+        "distinct concurrent requests must read back unique IDs and UIDs from the same authority");
+    expect(std::filesystem::is_regular_file(checkout / ".git" / "kano" / "backlog-id-reservations.db"),
+        "concurrent local creates must use the common Git directory reservation ledger");
+
     expect(std::filesystem::remove(index_lock),
         "fixture-owned Git index.lock should be removable after local create");
     expect_command_capture_success(run_command_capture("git", {

@@ -12,6 +12,7 @@
 #include <ctime>
 #include <sstream>
 #include <cctype>
+#include <cstdlib>
 #include <set>
 #include <array>
 #include <cerrno>
@@ -182,9 +183,130 @@ std::filesystem::file_status worktree_status(const std::filesystem::path& path) 
     return status;
 }
 
-std::filesystem::path read_worktree_pointer(
+class WindowsWorktreePathMap {
+#if defined(__linux__)
+public:
+    std::filesystem::path translate(const std::string& text) {
+        const auto path = windows_drive_path(text);
+        const auto folded = fold_ascii_case(path);
+        if (!mounts_) {
+            mounts_ = read_mounts();
+        }
+        const Mounts::value_type* best = nullptr;
+        for (const auto& mount : *mounts_) {
+            const auto& source = mount.first;
+            if ((folded == source ||
+                    (folded.starts_with(source) && folded[source.size()] == '/')) &&
+                (!best || source.size() > best->first.size())) {
+                best = &mount;
+            }
+        }
+        if (!best) {
+            unverified_worktree_registry();
+        }
+
+        auto target = best->second;
+        if (path.size() > best->first.size()) {
+            target /= path.substr(best->first.size() + 1);
+        }
+        std::error_code error;
+        // All translated entries need positive filesystem evidence. In
+        // particular, absence on this route never proves host abandonment.
+        const auto resolved = std::filesystem::canonical(target, error);
+        if (error || resolved != target) {
+            unverified_worktree_registry();
+        }
+        return target;
+    }
+
+private:
+    using Mounts = std::map<std::string, std::filesystem::path>;
+
+    static std::string fold_ascii_case(std::string text) {
+        std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) {
+            return static_cast<char>(c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c);
+        });
+        return text;
+    }
+
+    static std::string windows_drive_path(std::string text) {
+        std::replace(text.begin(), text.end(), '\\', '/');
+        const auto is_drive_letter = [](char c) {
+            return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+        };
+        if (text.size() < 4 || !is_drive_letter(text[0]) ||
+            text[1] != ':' || text[2] != '/' || text.find("//") != std::string::npos ||
+            text.find_first_of(":\"<>|?*", 3) != std::string::npos ||
+            std::any_of(text.begin(), text.end(), [](unsigned char c) { return c < 0x20; })) {
+            unverified_worktree_registry();
+        }
+        for (const auto& component : std::filesystem::path(text.substr(3))) {
+            const auto name = component.string();
+            // Windows aliases components with trailing dots or spaces.
+            if (name.empty() || name.back() == '.' || name.back() == ' ') {
+                unverified_worktree_registry();
+            }
+        }
+        return text;
+    }
+
+    static Mounts read_mounts() {
+        const auto* value = std::getenv("KOB_WORKTREE_WINDOWS_PATH_MAP_FILE");
+        if (!value) {
+            unverified_worktree_registry();
+        }
+        const std::filesystem::path file(value);
+        if (!file.is_absolute() || !std::filesystem::is_regular_file(worktree_status(file))) {
+            unverified_worktree_registry();
+        }
+        constexpr std::size_t max_bytes = 64 * 1024;
+        std::ifstream input(file, std::ios::binary);
+        std::string content(max_bytes + 1, '\0');
+        input.read(content.data(), static_cast<std::streamsize>(content.size()));
+        if (!input.eof() || input.bad()) {
+            unverified_worktree_registry();
+        }
+        content.resize(static_cast<std::size_t>(input.gcount()));
+
+        Json::CharReaderBuilder builder;
+        Json::CharReaderBuilder::strictMode(&builder.settings_);
+        const std::unique_ptr<Json::CharReader> reader(builder.newCharReader());
+        Json::Value mappings;
+        if (!reader->parse(content.data(), content.data() + content.size(), &mappings, nullptr) ||
+            !mappings.isObject()) {
+            unverified_worktree_registry();
+        }
+
+        Mounts result;
+        for (const auto& source : mappings.getMemberNames()) {
+            if (!mappings[source].isString()) {
+                unverified_worktree_registry();
+            }
+            const auto destination = mappings[source].asString();
+            const std::filesystem::path target(destination);
+            if (destination.find('\0') != std::string::npos || !target.is_absolute() ||
+                destination.starts_with("//") || target == target.root_path() ||
+                target != target.lexically_normal() ||
+                !result.emplace(fold_ascii_case(windows_drive_path(source)), target).second) {
+                unverified_worktree_registry();
+            }
+        }
+        return result;
+    }
+
+    std::optional<Mounts> mounts_;
+#endif
+};
+
+struct WorktreePointer {
+    std::filesystem::path target;
+    bool translated = false;
+};
+
+WorktreePointer read_worktree_pointer(
     const std::filesystem::path& file,
-    const std::string_view prefix = {}
+    const std::string_view prefix = {},
+    [[maybe_unused]] WindowsWorktreePathMap* windows_map = nullptr
 ) {
     if (!std::filesystem::is_regular_file(worktree_status(file))) {
         unverified_worktree_registry();
@@ -195,8 +317,15 @@ std::filesystem::path read_worktree_pointer(
     }
     const auto text = trim_text(line->substr(prefix.size()));
 #ifndef _WIN32
-    if ((text.size() >= 2 && std::isalpha(static_cast<unsigned char>(text[0])) && text[1] == ':') ||
-        text.starts_with("\\") || text.starts_with("//")) {
+    if (text.size() >= 2 && std::isalpha(static_cast<unsigned char>(text[0])) && text[1] == ':') {
+#if defined(__linux__)
+        if (windows_map) {
+            return {windows_map->translate(text), true};
+        }
+#endif
+        unverified_worktree_registry();
+    }
+    if (text.starts_with("\\") || text.starts_with("//")) {
         unverified_worktree_registry();
     }
 #endif
@@ -205,7 +334,7 @@ std::filesystem::path read_worktree_pointer(
         (target.has_root_path() && !target.is_absolute())) {
         unverified_worktree_registry();
     }
-    return file.parent_path() / target;
+    return {file.parent_path() / target};
 }
 
 std::filesystem::path canonical_worktree_directory(const std::filesystem::path& directory) {
@@ -296,7 +425,7 @@ std::optional<SharedIdReservationContext> find_shared_id_reservation_context(
         if (std::filesystem::is_directory(status)) {
             git_dir = canonical_worktree_directory(dot_git);
         } else if (std::filesystem::is_regular_file(status)) {
-            git_dir = canonical_worktree_directory(read_worktree_pointer(dot_git, "gitdir:"));
+            git_dir = canonical_worktree_directory(read_worktree_pointer(dot_git, "gitdir:").target);
         } else if (status.type() != std::filesystem::file_type::not_found) {
             unverified_worktree_registry();
         }
@@ -305,7 +434,7 @@ std::optional<SharedIdReservationContext> find_shared_id_reservation_context(
             auto common_dir = git_dir;
             const auto common_pointer = git_dir / "commondir";
             if (std::filesystem::exists(worktree_status(common_pointer))) {
-                common_dir = canonical_worktree_directory(read_worktree_pointer(common_pointer));
+                common_dir = canonical_worktree_directory(read_worktree_pointer(common_pointer).target);
             }
             std::error_code relative_error;
             auto product_relative = std::filesystem::relative(normalize_path(backlog_root), cursor, relative_error);
@@ -328,6 +457,7 @@ std::optional<SharedIdReservationContext> find_shared_id_reservation_context(
 std::vector<std::filesystem::path> registered_product_roots(const SharedIdReservationContext& context) {
     std::set<std::filesystem::path> roots{normalize_path(context.repository_root / context.product_relative_path)};
     const auto worktrees_dir = context.git_common_dir / "worktrees";
+    WindowsWorktreePathMap windows_map;
     const auto add_product = [&](const std::filesystem::path& checkout) {
         auto product = checkout;
         for (const auto& component : context.product_relative_path) {
@@ -369,25 +499,30 @@ std::vector<std::filesystem::path> registered_product_roots(const SharedIdReserv
                 continue;
             }
             const auto git_dir = entry->path();
-            const auto marker = read_worktree_pointer(git_dir / "gitdir");
+            const auto forward = read_worktree_pointer(git_dir / "gitdir", {}, &windows_map);
+            const auto& marker = forward.target;
             const auto checkout = marker.parent_path();
             if (marker.filename() != ".git") {
                 unverified_worktree_registry();
             }
             const auto marker_status = worktree_status(marker);
-            if (marker_status.type() == std::filesystem::file_type::not_found &&
+            if (!forward.translated && marker_status.type() == std::filesystem::file_type::not_found &&
                 worktree_status(git_dir / "locked").type() == std::filesystem::file_type::not_found &&
                 missing_native_worktree(checkout, context.git_common_dir)) {
                 // An unlocked checkout missing on a visible local volume is prunable.
                 continue;
             }
             if (!std::filesystem::is_regular_file(marker_status) ||
-                canonical_worktree_directory(read_worktree_pointer(marker, "gitdir:")) != git_dir ||
-                canonical_worktree_directory(read_worktree_pointer(git_dir / "commondir")) !=
+                canonical_worktree_directory(read_worktree_pointer(marker, "gitdir:", &windows_map).target) !=
+                    git_dir ||
+                canonical_worktree_directory(read_worktree_pointer(git_dir / "commondir", {}, &windows_map).target) !=
                     context.git_common_dir) {
                 unverified_worktree_registry();
             }
             const auto checkout_root = canonical_worktree_directory(checkout);
+            if (forward.translated && checkout_root != checkout) {
+                unverified_worktree_registry();
+            }
             if (git_dir == context.git_dir) {
                 if (checkout_root != context.repository_root) {
                     unverified_worktree_registry();

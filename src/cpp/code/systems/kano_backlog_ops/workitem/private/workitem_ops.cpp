@@ -2238,46 +2238,58 @@ CreateItemResult WorkitemOps::create_item(
             std::to_string(CreateRequestScanBudget::maximum_item_bytes) +
             "-byte request scan limit; no ID reserved or canonical item written");
     }
+    auto& reservations = shared_reservations ? *shared_reservations : index;
+    std::optional<BacklogIndex::IdReservationResult> request_reservation;
     if (idempotency_key) {
+        try {
+            request_reservation = reservations.find_request_reservation(
+                prefix, type_code, scoped_request_key, request_payload);
+        } catch (const std::runtime_error& ex) {
+            if (std::string_view(ex.what()) == "reserved_id_request_payload_conflict") {
+                throw std::runtime_error(
+                    "item_create.idempotency_conflict: request key already belongs to a different create request");
+            }
+            throw;
+        }
+    }
+    // Pending reservations are checked against a fresh canonical inventory
+    // below. They already own their number and do not need new allocation.
+    const bool recover_pending = request_reservation && !request_reservation->committed_request;
+    if (idempotency_key && !recover_pending) {
         const auto existing = find_created_request(
             request_roots, backlog_root, *idempotency_key, request_payload, request_scan_budget,
             mutation_indexes, std::nullopt, std::nullopt, parent_metadata ? &*parent_metadata : nullptr);
-        parent_metadata.reset();
         if (existing) {
-            const auto authority = shared_reservations
-                ? shared_reservations->find_request_reservation(
-                    prefix, type_code, scoped_request_key, request_payload)
-                : index.find_request_reservation(
-                    prefix, type_code, scoped_request_key, request_payload);
-            if (!authority) {
+            if (!request_reservation) {
                 throw std::runtime_error(
                     "item_create.request_marker_without_reservation: canonical marker has no durable request authority");
             }
             std::ostringstream reserved_id;
             reserved_id << prefix << '-' << type_code << '-'
-                        << std::setfill('0') << std::setw(4) << authority->number;
-            if (existing->id != reserved_id.str() || authority->uid.empty() ||
-                existing->uid != authority->uid) {
+                        << std::setfill('0') << std::setw(4) << request_reservation->number;
+            if (existing->id != reserved_id.str() || request_reservation->uid.empty() ||
+                existing->uid != request_reservation->uid) {
                 throw std::runtime_error(
                     "item_create.reservation_identity_conflict: canonical marker differs from the durable reserved ID or UID");
             }
-            return replay_result(*existing, authority->number);
+            return replay_result(*existing, request_reservation->number);
         }
     }
+    parent_metadata.reset();
     
     std::optional<int> indexed_max;
-    if (reservation_context || !index.has_sequence(prefix, type_code)) {
+    if (!recover_pending && (reservation_context || !index.has_sequence(prefix, type_code))) {
         indexed_max = index.verified_allocation_maximum(backlog_root, prefix, type_code);
     }
     const auto active_maximum = [&] {
         return indexed_max ? *indexed_max : store.get_max_id_number(prefix, type);
     };
-    if (!index.has_sequence(prefix, type_code)) {
+    if (!recover_pending && !index.has_sequence(prefix, type_code)) {
         diagnostics::ScopedMutationSpan span("workitem.create_item.seed_sequence", prefix + "-" + type_code);
         index.ensure_sequence_at_least(prefix, type_code, active_maximum());
     }
 
-    if (reservation_context) {
+    if (reservation_context && !recover_pending) {
         diagnostics::ScopedMutationSpan span("workitem.create_item.seed_shared_reservation", prefix + "-" + type_code);
         int registered_max = active_maximum();
         for (const auto& product_root : request_roots) {
@@ -2303,10 +2315,8 @@ CreateItemResult WorkitemOps::create_item(
         {
             diagnostics::ScopedMutationSpan span("workitem.create_item.next_number", prefix + "-" + type_code);
             if (idempotency_key) {
-                const auto reservation = shared_reservations
-                    ? shared_reservations->reserve_next_number_for_request(
-                        prefix, type_code, agent, scoped_request_key, request_payload)
-                    : index.reserve_next_number_for_request(
+                const auto reservation = recover_pending ? *request_reservation
+                    : reservations.reserve_next_number_for_request(
                         prefix, type_code, agent, scoped_request_key, request_payload);
                 number = reservation.number;
                 existing_request = reservation.existing_request;
@@ -2409,9 +2419,21 @@ CreateItemResult WorkitemOps::create_item(
     if (parent_identity) {
         diagnostics::ScopedMutationSpan span("workitem.create_item.revalidate_parent", parent_identity->id);
         const auto indexed_paths = index.verified_mutation_paths(backlog_root, parent_identity->id);
-        const auto live_parent = resolve_parent_by_identity(
-            store, backlog_root, parent_identity->id, false, "",
-            indexed_paths ? &*indexed_paths : nullptr);
+        BacklogItem live_parent;
+        if (idempotency_key && !indexed_paths) {
+            CreateParentMetadata fresh_metadata{*parent_root_identity, {}};
+            visit_create_request_metadata(backlog_root, request_scan_budget, [&](BacklogItem candidate) {
+                if (candidate.id == parent_identity->id || candidate.uid == parent_identity->id) {
+                    fresh_metadata.items.push_back(std::move(candidate));
+                }
+            });
+            const auto candidate = fresh_metadata.resolve_parent(backlog_root, parent_identity->id);
+            live_parent = fresh_metadata.read_live_parent(store, backlog_root, candidate);
+        } else {
+            live_parent = resolve_parent_by_identity(
+                store, backlog_root, parent_identity->id, false, "",
+                indexed_paths ? &*indexed_paths : nullptr);
+        }
         if (live_parent.uid != parent_identity->uid ||
             live_parent.file_path != parent_identity->file_path ||
             live_parent.type != parent_identity->type ||

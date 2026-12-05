@@ -109,7 +109,7 @@ public:
         std::istringstream lines(str());
         for (std::string line; std::getline(lines, line);) {
             if (line.find("\"span\":\"" + span + "\"") != std::string::npos &&
-                line.find("\"detail\":\"" + filename + "\"") != std::string::npos) {
+                (filename.empty() || line.find("\"detail\":\"" + filename + "\"") != std::string::npos)) {
                 ++count;
             }
         }
@@ -611,9 +611,9 @@ int main(int argc, char** argv) {
                     "parent admission must retain its matched reads and final live canonical read");
                 expect(timing.full_reads(unrelated_path.filename().string()) == 0,
                     "neither initial admission nor final parent verification may parse unrelated item bodies");
-                expect(timing.metadata_reads(parent_path.filename().string()) == (use_key ? 1 : 0) &&
-                    timing.metadata_reads(unrelated_path.filename().string()) == (use_key ? 1 : 0),
-                    "keyed parent and first request verification must share exactly one bounded scan");
+                expect(timing.metadata_reads(parent_path.filename().string()) == (use_key ? 2 : 0) &&
+                    timing.metadata_reads(unrelated_path.filename().string()) == (use_key ? 2 : 0),
+                    "keyed create must share initial admission and use one separate bounded revalidation");
                 expect(CanonicalStore(product).read(child.path).parent == parent_id && child.read_after_write,
                     "both parent input forms must persist the canonical parent ID and verify the child UID");
                 if (use_key) {
@@ -1029,11 +1029,14 @@ int main(int argc, char** argv) {
                     "scale-key");
             }, "idempotency_conflict", "changed requests must not reuse a canonical marker");
 
-            // A pre-write crash keeps its reservation; both admission passes
-            // must fit the same bounded budget in a large store.
+            // A parented pre-write crash keeps its reservation. Recovery
+            // needs one fresh request scan and a fresh bounded parent check.
+            CanonicalStore scale_store(scale_root);
+            auto scale_parent = scale_store.create("SCL", ItemType::Feature, "Scale parent", 1);
+            scale_store.write(scale_parent);
             const std::string crash_title = "Large-store reserved request";
             std::string crash_payload;
-            for (const auto& field : {"CRH", "TSK", crash_title.c_str(), "opencode", "", "P2",
+            for (const auto& field : {"CRH", "TSK", crash_title.c_str(), "opencode", scale_parent.id.c_str(), "P2",
                      "general", "backlog", "", "", "", "", crash_title.c_str(),
                      "test-product", "create", "", "false", "0", "0", "0"}) {
                 const std::string value = field;
@@ -1041,14 +1044,24 @@ int main(int argc, char** argv) {
             }
             const auto reservation = scale_index.reserve_next_number_for_request(
                 "CRH", "TSK", "opencode", "crash-key", crash_payload);
-            const auto recovered_reservation = WorkitemOps::create_item(
-                scale_index, scale_root, "CRH", ItemType::Task, crash_title, "opencode",
-                std::nullopt, "P2", {}, "general", "backlog", std::nullopt,
-                std::nullopt, "", "", duplicate_admission(crash_title), "crash-key");
-            expect(reservation.number == 1 && recovered_reservation.id == "CRH-TSK-0001" &&
-                recovered_reservation.read_after_write &&
-                CanonicalStore(scale_root).read(recovered_reservation.path).uid == recovered_reservation.uid,
-                "pre-write crash must reuse its durable allocation and verify canonical identity");
+            const auto reserved_uid = scale_index.bind_request_uid(
+                "CRH", "TSK", "crash-key", reservation.number, CanonicalStore::generate_uuid_v7());
+            {
+                MutationTimingCapture timing;
+                const auto recovered_reservation = WorkitemOps::create_item(
+                    scale_index, scale_root, "CRH", ItemType::Task, crash_title, "opencode",
+                    scale_parent.id, "P2", {}, "general", "backlog", std::nullopt,
+                    std::nullopt, "", "", duplicate_admission(crash_title), "crash-key");
+                const auto readback = scale_store.read(recovered_reservation.path);
+                expect(reservation.number == 1 && recovered_reservation.id == "CRH-TSK-0001" &&
+                    recovered_reservation.read_after_write && readback.uid == reserved_uid &&
+                    recovered_reservation.uid == reserved_uid && readback.parent == scale_parent.id,
+                    "pre-write recovery must reuse its reserved ID and UID with the verified parent");
+                expect(timing.reads("workitem.create_item.request_scan", "") == 1 &&
+                    timing.reads("canonical_store.read_metadata", "SCL-TSK-0001_unrelated.md") == 0 &&
+                    timing.reads("workitem.create_item.revalidate_parent", scale_parent.id) == 1,
+                    "pending recovery must use one fresh request inventory and avoid the sequential parent fallback");
+            }
 
             // Oversized frontmatter must stop admission before reserving a new ID.
             const auto oversized_path = scale_root / "items" / "SCL-TSK-9999_oversized.md";

@@ -1,5 +1,4 @@
 #include <algorithm>
-#include <atomic>
 #include <filesystem>
 #include <fstream>
 #include <future>
@@ -8,7 +7,6 @@
 #include <sstream>
 #include <stdexcept>
 #include <streambuf>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -69,10 +67,11 @@ std::string read_text(const std::filesystem::path& path) {
     return content.str();
 }
 
-class InventoryTiming : private std::streambuf {
+class InventoryTiming : private std::stringbuf {
 public:
     explicit InventoryTiming(std::string unrelated_filename = {})
-        : unrelated_filename_(std::move(unrelated_filename)),
+        : unrelated_detail_(unrelated_filename.empty() ? "" :
+              "\"detail\":\"" + kano::backlog_core::diagnostics::escape_json_string(unrelated_filename) + "\""),
           previous_buffer_(std::cerr.rdbuf(this)),
           previous_timing_(kano::backlog_core::diagnostics::mutation_timing_forced()) {
         kano::backlog_core::diagnostics::mutation_timing_forced() = true;
@@ -83,30 +82,27 @@ public:
         kano::backlog_core::diagnostics::mutation_timing_forced() = previous_timing_;
     }
 
-    std::size_t inventories() const { return inventories_.load(); }
-    bool touched_unrelated_file() const { return saw_unrelated_file_.load(); }
-
-private:
-    std::streamsize xsputn(const char* bytes, std::streamsize count) override {
-        const std::string_view text(bytes, static_cast<std::size_t>(count));
-        if (text == "canonical_store.list_items" ||
-            text == "canonical_store.visit_item_paths" ||
-            text == "canonical_store.find_item_paths_by_id") {
-            ++inventories_;
-        }
-        if (!unrelated_filename_.empty() && text == unrelated_filename_) {
-            saw_unrelated_file_ = true;
+    std::size_t inventories() const {
+        std::size_t count = 0;
+        std::istringstream records(str());
+        for (std::string line; std::getline(records, line);) {
+            if (line.starts_with("KOB_TIMING {\"span\":\"canonical_store.list_items\"") ||
+                line.starts_with("KOB_TIMING {\"span\":\"canonical_store.visit_item_paths\"") ||
+                line.starts_with("KOB_TIMING {\"span\":\"canonical_store.find_item_paths_by_id\"")) {
+                ++count;
+            }
         }
         return count;
     }
 
-    int_type overflow(int_type value) override { return traits_type::not_eof(value); }
+    bool touched_unrelated_file() const {
+        return !unrelated_detail_.empty() && view().contains(unrelated_detail_);
+    }
 
-    std::string unrelated_filename_;
+private:
+    std::string unrelated_detail_;
     std::streambuf* previous_buffer_;
     bool previous_timing_;
-    std::atomic<std::size_t> inventories_{0};
-    std::atomic<bool> saw_unrelated_file_{false};
 };
 
 kano::backlog_core::BacklogItem create_item(

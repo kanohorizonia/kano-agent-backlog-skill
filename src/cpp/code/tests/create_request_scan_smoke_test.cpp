@@ -403,13 +403,11 @@ void test_linked_create_registry_scope(const std::filesystem::path& root) {
         !std::filesystem::exists(primary / ".cache" / "index"),
         "linked admission must neither write the colliding item nor create a primary cache");
 
-#ifdef _WIN32
-    const std::string foreign = "/unmounted-container/checkout/.git";
-#else
-    const std::string foreign = "C:/unmounted-host/checkout/.git";
-#endif
-    write_text(registry / "foreign" / "gitdir", foreign + "\n");
     const std::string blocked_title = "Unverified registration";
+#ifdef _WIN32
+    // A Unix-rooted gitdir on Windows cannot resolve to a registered checkout and
+    // must fail closed.
+    write_text(registry / "foreign" / "gitdir", "/unmounted-container/checkout/.git\n");
     expect_throws_contains([&] {
         (void)create(blocked_title, "unverified-foreign");
     }, "item_create.worktree_registry_incomplete", "a foreign checkout must fail closed");
@@ -420,6 +418,17 @@ void test_linked_create_registry_scope(const std::filesystem::path& root) {
             "REG", "TSK", key_prefix + "unverified-foreign", payload(blocked_title)) &&
         linked_store.list_items().size() == 1,
         "unverified registry scope must fail before durable reservation or canonical mutation");
+#else
+    // KOA-BUG-0206: an unmapped host Windows gitdir belongs to the host, not this
+    // route. item_create skips it and verifies only the canonical main worktree
+    // scope, so the container create proceeds instead of failing closed.
+    write_text(registry / "foreign" / "gitdir", "C:/unmounted-host/checkout/.git\n");
+    const auto skipped = create("Skipped foreign host worktree", "skipped-foreign");
+    expect(skipped.read_after_write && !skipped.uid.empty(),
+        "an unmapped host Windows worktree must be skipped so item_create verifies only the canonical main worktree");
+    expect(linked_store.list_items().size() == 2,
+        "skipping an unmapped host worktree must allow the canonical create to commit");
+#endif
     write_text(registry / "foreign" / "gitdir", "../../../../without-product/.git\n");
     expect_throws_contains([&] {
         (void)create(blocked_title, "unverified-reciprocal");

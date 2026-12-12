@@ -6213,6 +6213,28 @@ std::optional<int> try_run_admin_sync_sequences_fast_path(int argc, char** argv)
         }
     }
     std::cout << "Max sequence found: " << result.max_number_found << "\n";
+
+    // The create path reserves IDs from the shared Git-common-dir reservation
+    // ledger, not the per-checkout index DB. Persist there too so a later create
+    // allocates past hand-written tickets; otherwise this command reports success
+    // while the create path keeps reading a stale (lower) sequence.
+    if (const auto ledger_path =
+            kano::backlog_ops::resolve_reservation_database(ctx.backlog_root)) {
+        BacklogIndex ledger(*ledger_path);
+        ledger.initialize();
+        const auto ledger_result = ledger.sync_sequences(ctx.product_root);
+        if (ledger_result.synced_pairs.empty()) {
+            std::cout << "Reservation ledger: no sequences synced.\n";
+        } else {
+            std::cout << "Reservation ledger: synced " << ledger_result.synced_pairs.size()
+                      << " sequence pair(s).\n";
+            for (const auto& pair : ledger_result.synced_pairs) {
+                std::cout << "  " << pair << "\n";
+            }
+        }
+    } else {
+        std::cout << "No shared Git reservation ledger resolved; synced the local index DB only.\n";
+    }
     return 0;
 }
 
@@ -12105,6 +12127,26 @@ int main(int InArgc, char* InArgv[]) {
                         }
                     }
                     std::cout << "Max sequence found: " << result.max_number_found << "\n";
+
+                    // Persist to the shared reservation ledger the create path
+                    // reads, so sequence advancement actually takes effect.
+                    if (const auto ledger_path =
+                            kano::backlog_ops::resolve_reservation_database(ctx.backlog_root)) {
+                        BacklogIndex ledger(*ledger_path);
+                        ledger.initialize();
+                        const auto ledger_result = ledger.sync_sequences(ctx.product_root);
+                        if (ledger_result.synced_pairs.empty()) {
+                            std::cout << "Reservation ledger: no sequences synced.\n";
+                        } else {
+                            std::cout << "Reservation ledger: synced " << ledger_result.synced_pairs.size()
+                                      << " sequence pair(s).\n";
+                            for (const auto& p : ledger_result.synced_pairs) {
+                                std::cout << "  " << p << "\n";
+                            }
+                        }
+                    } else {
+                        std::cout << "No shared Git reservation ledger resolved; synced the local index DB only.\n";
+                    }
                 });
             }
 

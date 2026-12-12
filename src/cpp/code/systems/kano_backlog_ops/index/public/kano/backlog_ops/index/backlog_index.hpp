@@ -361,4 +361,18 @@ IndexDoctorResult doctor_metadata_index(
     bool verify_source_hashes = true
 );
 
+/**
+ * Resolve the shared Git reservation ledger the create path reads and writes,
+ * located at <git-common-dir>/kano/backlog-id-reservations.db. Walks upward from
+ * backlog_root to the enclosing .git (directory or gitdir file), follows the
+ * commondir pointer when present, and returns the ledger path. Returns nullopt
+ * when backlog_root is not inside a resolvable Git worktree.
+ *
+ * This is the durable store `admin sync-sequences` must advance so that a later
+ * `workitem create` allocates IDs past hand-written tickets; the per-checkout
+ * index DB (.cache/index/backlog.db) is a cache, not the reservation authority.
+ */
+std::optional<std::filesystem::path> resolve_reservation_database(
+    const std::filesystem::path& backlog_root);
+
 } // namespace kano::backlog_ops

@@ -3701,6 +3701,75 @@ BacklogIndex::SyncSequencesResult BacklogIndex::sync_sequences(
     return result;
 }
 
+std::optional<std::filesystem::path> resolve_reservation_database(
+    const std::filesystem::path& backlog_root) {
+    const auto trim_ascii = [](std::string value) {
+        const auto not_space = [](unsigned char ch) { return !std::isspace(ch); };
+        value.erase(value.begin(),
+            std::find_if(value.begin(), value.end(), not_space));
+        value.erase(
+            std::find_if(value.rbegin(), value.rend(), not_space).base(),
+            value.end());
+        return value;
+    };
+    const auto read_first_line = [&trim_ascii](const std::filesystem::path& path)
+        -> std::optional<std::string> {
+        std::ifstream input(path);
+        std::string line;
+        if (!input.is_open() || !std::getline(input, line)) {
+            return std::nullopt;
+        }
+        return trim_ascii(std::move(line));
+    };
+
+    std::error_code ec;
+    auto cursor = std::filesystem::absolute(backlog_root, ec);
+    if (ec) {
+        cursor = std::filesystem::absolute(backlog_root);
+    }
+    while (!cursor.empty()) {
+        const auto dot_git = cursor / ".git";
+        std::error_code status_ec;
+        const auto status = std::filesystem::symlink_status(dot_git, status_ec);
+        std::filesystem::path git_dir;
+        if (!status_ec && std::filesystem::is_directory(status)) {
+            git_dir = dot_git;
+        } else if (!status_ec && std::filesystem::is_regular_file(status)) {
+            const auto pointer = read_first_line(dot_git);
+            if (pointer && pointer->starts_with("gitdir:")) {
+                const auto target = trim_ascii(pointer->substr(7));
+                if (!target.empty()) {
+                    const std::filesystem::path target_path(target);
+                    git_dir = target_path.is_absolute()
+                        ? target_path
+                        : dot_git.parent_path() / target_path;
+                }
+            }
+        }
+        if (!git_dir.empty()) {
+            auto common = git_dir;
+            const auto commondir = git_dir / "commondir";
+            std::error_code commondir_ec;
+            if (std::filesystem::is_regular_file(commondir, commondir_ec)) {
+                const auto pointer = read_first_line(commondir);
+                if (pointer && !pointer->empty()) {
+                    const std::filesystem::path target_path(*pointer);
+                    common = target_path.is_absolute()
+                        ? target_path
+                        : git_dir / target_path;
+                }
+            }
+            return common / "kano" / "backlog-id-reservations.db";
+        }
+        const auto parent = cursor.parent_path();
+        if (parent == cursor) {
+            break;
+        }
+        cursor = parent;
+    }
+    return std::nullopt;
+}
+
 std::optional<std::filesystem::path> BacklogIndex::get_path_by_id(const std::string& id) {
     initialize();
     const bool scoped = product_name_ && !product_name_->empty();

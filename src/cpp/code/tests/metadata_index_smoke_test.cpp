@@ -2573,6 +2573,30 @@ int main(int argc, char** argv) {
 
         index.sync_sequences(product_root);
         initialize_fixture_git_boundary(fixture_root);
+
+        // KOA-BUG-0206 defect 2: admin sync-sequences must persist to the shared
+        // Git-common-dir reservation ledger the create path reads, not only the
+        // per-checkout index DB (.cache/index/backlog.db).
+        const auto resolved_ledger =
+            kano::backlog_ops::resolve_reservation_database(backlog_root);
+        expect(resolved_ledger.has_value(),
+            "sync-sequences must resolve the shared reservation ledger inside a Git worktree");
+        expect(resolved_ledger &&
+                   resolved_ledger->lexically_normal() ==
+                       (fixture_root / ".git" / "kano" / "backlog-id-reservations.db").lexically_normal(),
+            "resolve_reservation_database must locate the Git-common-dir reservation ledger");
+        {
+            BacklogIndex ledger(*resolved_ledger);
+            ledger.initialize();
+            expect(!ledger.has_sequence("MDI", "TSK"),
+                "the reservation ledger starts without a seeded MDI-TSK sequence");
+            const auto ledger_result = ledger.sync_sequences(product_root);
+            expect(ledger.has_sequence("MDI", "TSK"),
+                "syncing the reservation ledger must register the MDI-TSK sequence");
+            expect(ledger_result.max_number_found >= 650,
+                "reservation ledger sync must observe the hand-written maximum item number");
+        }
+
         kano::backlog_ops::DuplicateAdmissionEvidence admission;
         admission.search_query = "Lifecycle-created metadata item";
         admission.search_scope = product;

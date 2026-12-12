@@ -163,6 +163,36 @@ std::optional<std::string> read_first_line(const std::filesystem::path& path) {
     return trim_text(line);
 }
 
+// On a non-Windows route, a linked worktree whose gitdir holds a well-formed host
+// Windows path (drive "C:\..." or UNC "\\host\...") belongs to the host, not this
+// container. When no bind-mount mapping is configured (KOB_WORKTREE_WINDOWS_PATH_MAP_FILE
+// unset) it cannot be verified here; the caller verifies only the canonical main
+// worktree scope instead of failing closed. A malformed or mapped pointer returns
+// false so the existing fail-closed verification still applies.
+bool foreign_host_worktree(const std::filesystem::path& gitdir_file) {
+#ifndef _WIN32
+    if (std::getenv("KOB_WORKTREE_WINDOWS_PATH_MAP_FILE") != nullptr) {
+        return false;
+    }
+    const auto line = read_first_line(gitdir_file);
+    if (!line) {
+        return false;
+    }
+    const std::string& text = *line;
+    const auto is_drive_letter = [](char ch) {
+        return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z');
+    };
+    if (text.size() >= 3 && is_drive_letter(text[0]) && text[1] == ':' &&
+        (text[2] == '\\' || text[2] == '/')) {
+        return true;
+    }
+    return text.starts_with("\\\\") || text.starts_with("//");
+#else
+    (void)gitdir_file;
+    return false;
+#endif
+}
+
 struct SharedIdReservationContext {
     std::filesystem::path git_dir;
     std::filesystem::path git_common_dir;
@@ -501,6 +531,12 @@ std::vector<std::filesystem::path> registered_product_roots(const SharedIdReserv
                 continue;
             }
             const auto git_dir = entry->path();
+            // KOA-BUG-0206: a linked worktree whose gitdir holds an unmapped host
+            // Windows path lives on the host, not this container route. Skip it and
+            // verify only the canonical main worktree scope instead of failing.
+            if (foreign_host_worktree(git_dir / "gitdir")) {
+                continue;
+            }
             const auto forward = read_worktree_pointer(git_dir / "gitdir", {}, &windows_map);
             const auto& marker = forward.target;
             const auto checkout = marker.parent_path();

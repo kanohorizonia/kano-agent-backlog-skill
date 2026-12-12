@@ -1,6 +1,7 @@
 #include "kano/backlog_ops/index/backlog_index.hpp"
 
 #include "kano/backlog_core/frontmatter/canonical_store.hpp"
+#include "kano/backlog_core/models/errors.hpp"
 #include "change_probe.hpp"
 
 #include <json/json.h>
@@ -2729,9 +2730,15 @@ void BacklogIndex::rebuild_metadata(
             const auto item = store.read_metadata(source.path);
             rows.push_back(index_item_from_metadata(
                 item, product, source, hash_file(source.path, source.size)));
-        } catch (const std::exception&) {
+        } catch (const kano::backlog_core::ParseError& e) {
+            // KOA-BUG-0206 defect 3: surface the specific parse cause (e.g.
+            // malformed/unclosed frontmatter, missing uid) alongside the file,
+            // instead of a bare file-only failure.
             throw std::runtime_error(
-                "metadata_index_rebuild_source_failed:" + source.source_ref);
+                "metadata_index_rebuild_source_failed:" + source.source_ref + ": " + e.details);
+        } catch (const std::exception& e) {
+            throw std::runtime_error(
+                "metadata_index_rebuild_source_failed:" + source.source_ref + ": " + e.what());
         }
     }
     const auto built_revisions = revisions_from_index_items(rows);

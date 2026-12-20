@@ -1,0 +1,383 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agentskill-backlog.kanohorizonia.com/references/artifact-registry.schema.json",
+  "title": "KOB artifact CLI response v1",
+  "type": "object",
+  "required": ["schema", "operation", "ok"],
+  "properties": {
+    "schema": {"const": "kob.artifact.v1"},
+    "operation": {"type": "string", "minLength": 1},
+    "ok": {"type": "boolean"}
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["operation", "ok", "artifacts", "next_before_sequence"],
+      "properties": {
+        "operation": {"enum": ["list", "search"]},
+        "ok": {"const": true},
+        "artifacts": {"type": "array", "items": {"$ref": "#/$defs/artifact"}},
+        "next_before_sequence": {"oneOf": [{"type": "integer", "minimum": 1},{"type": "null"}]}
+      }
+    },
+    {
+      "type": "object",
+      "required": ["operation", "ok", "artifact"],
+      "properties": {
+        "operation": {
+          "enum": [
+            "show",
+            "status",
+            "resolve",
+            "register",
+            "publish",
+            "promote",
+            "pin",
+            "unpin",
+            "reference.add",
+            "reference.remove",
+            "lease.release"
+          ]
+        },
+        "ok": {"const": true},
+        "artifact": {"$ref": "#/$defs/artifact"}
+      }
+    },
+    {
+      "type": "object",
+      "required": ["operation", "ok", "retirement"],
+      "properties": {
+        "operation": {"enum": ["status"]},
+        "ok": {"const": true},
+        "retirement": {"$ref": "#/$defs/retirement"}
+      }
+    },
+    {
+      "type": "object",
+      "required": ["operation", "ok", "artifact", "receipt"],
+      "properties": {
+        "operation": {"enum": ["materialize"]},
+        "ok": {"const": true},
+        "artifact": {"$ref": "#/$defs/artifact"},
+        "receipt": {"$ref": "#/$defs/receipt"}
+      }
+    },
+    {
+      "type": "object",
+      "required": ["operation", "ok", "artifact", "lease"],
+      "properties": {
+        "operation": {"enum": ["lease.acquire"]},
+        "ok": {"const": true},
+        "artifact": {"$ref": "#/$defs/artifact"},
+        "lease": {"$ref": "#/$defs/lease"}
+      }
+    },
+    {
+      "type": "object",
+      "required": ["operation", "ok", "family", "keep_last"],
+      "properties": {
+        "operation": {"enum": ["policy.set"]},
+        "ok": {"const": true},
+        "family": {"type": "string", "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$"},
+        "keep_last": {"type": "integer", "minimum": 1, "maximum": 1000}
+      }
+    },
+    {
+      "type": "object",
+      "required": ["operation", "ok", "plan"],
+      "properties": {
+        "operation": {"enum": ["retention.plan"]},
+        "ok": {"const": true},
+        "plan": {"$ref": "#/$defs/plan"}
+      }
+    },
+    {
+      "type": "object",
+      "required": ["operation", "ok", "plan_hash", "retired_ids", "replayed"],
+      "properties": {
+        "operation": {"enum": ["retention.apply"]},
+        "ok": {"const": true},
+        "plan_hash": {"$ref": "#/$defs/sha256"},
+        "retired_ids": {"type": "array", "items": {"$ref": "#/$defs/id"}},
+        "replayed": {"type": "boolean"}
+      }
+    },
+    {
+      "type": "object",
+      "required": ["ok", "error"],
+      "properties": {
+        "ok": {"const": false},
+        "error": {
+          "type": "object",
+          "required": ["code", "message"],
+          "properties": {
+            "code": {
+              "enum": [
+                "invalid_argument",
+                "product_not_found",
+                "scope_mismatch",
+                "owner_not_unique",
+                "not_found",
+                "ambiguous_artifact",
+                "no_baseline",
+                "version_conflict",
+                "artifact_retired",
+                "payload_missing",
+                "invalid_manifest",
+                "digest_mismatch",
+                "size_mismatch",
+                "size_limit",
+                "invalid_archive",
+                "unsafe_path",
+                "destination_exists",
+                "stale_artifact",
+                "reference_not_found",
+                "lease_not_found",
+                "confirmation_required",
+                "stale_plan",
+                "cleanup_pending",
+                "registry_busy",
+                "registry_error",
+                "unsupported_registry",
+                "storage_error"
+              ]
+            },
+            "message": {"type": "string", "minLength": 1}
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "id": {"type": "string", "pattern": "^art-[0-9a-f]{64}$"},
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "filename": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[^./\\\\: \"><?*|\\u0000-\\u001f][^/\\\\:\"<>?*|\\u0000-\\u001f]*$"
+    },
+    "lease": {
+      "type": "object",
+      "required": ["lease_id", "holder", "expires_at_unix"],
+      "properties": {
+        "lease_id": {"type": "string", "pattern": "^lease-[0-9a-f]{64}$"},
+        "holder": {"type": "string", "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$"},
+        "expires_at_unix": {"type": "integer", "minimum": 1}
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "required": [
+        "schema",
+        "product",
+        "item_id",
+        "item_uid",
+        "family",
+        "kind",
+        "agent",
+        "artifact_id",
+        "version",
+        "sha256",
+        "byte_count",
+        "filename",
+        "materialized_sha256",
+        "materialized_byte_count",
+        "publication_sequence",
+        "channel",
+        "pins",
+        "references",
+        "leases",
+        "published_at_unix",
+        "source_filename",
+        "source_media_type",
+        "media_type",
+        "storage",
+        "retention",
+        "publication"
+      ],
+      "properties": {
+        "schema": {"const": "kob.artifact.record.v1"},
+        "product": {"type": "string", "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$"},
+        "item_id": {"type": "string", "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$"},
+        "item_uid": {"type": "string", "minLength": 1},
+        "family": {"type": "string", "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$"},
+        "kind": {"type": "string", "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$"},
+        "agent": {"type": "string", "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$"},
+        "artifact_id": {"$ref": "#/$defs/id"},
+        "version": {"type": "string", "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$"},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "byte_count": {"type": "integer", "minimum": 0},
+        "filename": {"$ref": "#/$defs/filename"},
+        "materialized_sha256": {"$ref": "#/$defs/sha256"},
+        "materialized_byte_count": {"type": "integer", "minimum": 0},
+        "publication_sequence": {"type": "integer", "minimum": 1},
+        "channel": {"enum": ["candidate", "accepted"]},
+        "pins": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "references": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "leases": {"type": "array", "items": {"$ref": "#/$defs/lease"}},
+        "published_at_unix": {"type": "integer", "minimum": 1},
+        "source_filename": {"$ref": "#/$defs/filename"},
+        "source_media_type": {"type": "string", "minLength": 1},
+        "media_type": {"type": "string", "minLength": 1},
+        "storage": {
+          "type": "object",
+          "required": ["kind", "blob_id", "entry", "manifest_sha256"],
+          "properties": {
+            "kind": {"enum": ["controlled_blob", "local_blob"]},
+            "blob_id": {"type": "string", "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$"},
+            "entry": {"oneOf": [{"$ref": "#/$defs/filename"},{"type": "null"}]},
+            "manifest_sha256": {"$ref": "#/$defs/sha256"}
+          }
+        },
+        "retention": {
+          "type": "object",
+          "required": ["policy", "keep_last"],
+          "properties": {
+            "policy": {"enum": ["rolling", "protected"]},
+            "keep_last": {"type": "integer", "minimum": 1, "maximum": 1000}
+          }
+        },
+        "publication": {
+          "type": "object",
+          "required": ["local", "remote", "git"],
+          "properties": {
+            "local": {"enum": ["present", "missing"]},
+            "remote": {"const": "unknown"},
+            "git": {"enum": ["unknown", "excluded", "untracked", "pending", "committed"]}
+          }
+        },
+        "promotion_revision": {"type": "integer", "minimum": 1},
+        "accepted_by": {"type": "string", "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"channel": {"const": "accepted"}}},
+          "then": {
+            "required": ["promotion_revision", "accepted_by"],
+            "properties": {"retention": {"properties": {"policy": {"const": "protected"}}}}
+          },
+          "else": {"properties": {"retention": {"properties": {"policy": {"const": "rolling"}}}}}
+        }
+      ]
+    },
+    "receipt": {
+      "type": "object",
+      "required": [
+        "artifact_id",
+        "version",
+        "sha256",
+        "byte_count",
+        "filename",
+        "materialized_sha256",
+        "materialized_byte_count",
+        "relative_path",
+        "outcome"
+      ],
+      "properties": {
+        "artifact_id": {"$ref": "#/$defs/id"},
+        "version": {"type": "string", "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$"},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "byte_count": {"type": "integer", "minimum": 0},
+        "filename": {"$ref": "#/$defs/filename"},
+        "materialized_sha256": {"$ref": "#/$defs/sha256"},
+        "materialized_byte_count": {"type": "integer", "minimum": 0},
+        "relative_path": {"$ref": "#/$defs/filename"},
+        "outcome": {"const": "materialized"}
+      }
+    },
+    "entry": {
+      "type": "object",
+      "required": [
+        "artifact_id",
+        "version",
+        "sha256",
+        "byte_count",
+        "publication_sequence",
+        "channel",
+        "pins",
+        "references",
+        "leases",
+        "decision",
+        "reasons"
+      ],
+      "properties": {
+        "artifact_id": {"$ref": "#/$defs/id"},
+        "version": {"type": "string", "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$"},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "byte_count": {"type": "integer", "minimum": 0},
+        "publication_sequence": {"type": "integer", "minimum": 1},
+        "channel": {"enum": ["candidate", "accepted"]},
+        "pins": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "references": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+        "leases": {"type": "array", "items": {"$ref": "#/$defs/lease"}},
+        "decision": {"enum": ["keep", "reclaim"]},
+        "reasons": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "accepted_baseline",
+              "pinned",
+              "durable_reference",
+              "active_lease",
+              "external_blob",
+              "keep_last",
+              "outside_window"
+            ]
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "plan": {
+      "type": "object",
+      "required": [
+        "product",
+        "family",
+        "artifact_id",
+        "revision",
+        "keep_last",
+        "entries",
+        "eligible_ids",
+        "plan_hash"
+      ],
+      "properties": {
+        "product": {"type": "string", "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$"},
+        "family": {"type": "string", "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$"},
+        "artifact_id": {"oneOf": [{"const": ""},{"$ref": "#/$defs/id"}]},
+        "revision": {"type": "integer", "minimum": 0},
+        "keep_last": {"type": "integer", "minimum": 1, "maximum": 1000},
+        "entries": {"type": "array", "items": {"$ref": "#/$defs/entry"}},
+        "eligible_ids": {"type": "array", "items": {"$ref": "#/$defs/id"}},
+        "plan_hash": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "retirement": {
+      "type": "object",
+      "required": [
+        "artifact_id",
+        "product",
+        "family",
+        "version",
+        "publication_sequence",
+        "sha256",
+        "plan_hash",
+        "retired_at_unix",
+        "agent",
+        "cleanup_pending"
+      ],
+      "properties": {
+        "artifact_id": {"$ref": "#/$defs/id"},
+        "product": {"type": "string", "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$"},
+        "family": {"type": "string", "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$"},
+        "version": {"type": "string", "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$"},
+        "publication_sequence": {"type": "integer", "minimum": 1},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "plan_hash": {"$ref": "#/$defs/sha256"},
+        "retired_at_unix": {"type": "integer", "minimum": 1},
+        "agent": {"type": "string", "pattern": "^[A-Za-z0-9_-](?:[A-Za-z0-9._-]{0,126}[A-Za-z0-9_-])?$"},
+        "cleanup_pending": {"type": "boolean"}
+      }
+    }
+  }
+}

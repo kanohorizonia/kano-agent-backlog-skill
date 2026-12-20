@@ -1,7 +1,23 @@
 add_library(kano_backlog_ops STATIC)
 
+# The CLI uses the existing Pixi zlib for bounded raw DEFLATE. Keep the
+# standalone Windows binary independent of a developer environment's DLLs.
+if(WIN32)
+    set(ZLIB_USE_STATIC_LIBS ON)
+    if(NOT ZLIB_ROOT AND DEFINED ENV{CONDA_PREFIX})
+        set(ZLIB_ROOT "$ENV{CONDA_PREFIX}/Library")
+    endif()
+endif()
+find_package(ZLIB REQUIRED)
+
 target_sources(kano_backlog_ops
   PRIVATE
+    artifact/public/kano/backlog_ops/artifact/artifact_ops.hpp
+    artifact/private/artifact_store.hpp
+    artifact/private/artifact_store.cpp
+    artifact/private/artifact_files.cpp
+    artifact/private/artifact_zip.cpp
+    artifact/private/artifact_ops.cpp
     workitem/public/kano/backlog_ops/workitem/workitem_ops.hpp
     workitem/private/workitem_ops.cpp
     view/public/kano/backlog_ops/view/view_ops.hpp
@@ -43,6 +59,7 @@ set_target_properties(kano_backlog_ops PROPERTIES CXX_SCAN_FOR_MODULES OFF)
 
 target_include_directories(kano_backlog_ops
     PUBLIC
+      artifact/public
       workitem/public
       view/public
       index/public
@@ -77,6 +94,9 @@ target_include_directories(kano_backlog_ops
 )
 
 target_link_libraries(kano_backlog_ops 
+    PRIVATE
+      KanoInfra::process
+      ZLIB::ZLIB
     PUBLIC 
       kano::backlog_core
       ${_sqlite3_target}

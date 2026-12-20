@@ -1,5 +1,7 @@
 add_executable(kano_backlog_cli
     main.cpp
+    artifact_cmd.cpp
+    artifact_cmd.hpp
 )
 
 set_target_properties(kano_backlog_cli PROPERTIES OUTPUT_NAME kano-backlog)

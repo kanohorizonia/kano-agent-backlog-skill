@@ -132,6 +132,7 @@ native_topic_snapshot_help_works() {
 
 commands=(
   admin
+  artifact
   workitem
   item
   state
@@ -161,6 +162,7 @@ commands=(
 
 declare -A status=(
   [admin]="native covered"
+  [artifact]="native covered"
   [workitem]="native covered"
   [item]="native covered"
   [state]="native covered"

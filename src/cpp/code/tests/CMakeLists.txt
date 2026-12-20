@@ -43,6 +43,18 @@ set_tests_properties("${KB_TEST_CREATE_REQUEST_SCAN}" "${KB_TEST_SIBLING_MUTATIO
     ENVIRONMENT "KANO_UNATTENDED=1;CI=true;KANO_BACKLOG_NONINTERACTIVE=1;KANO_TEST_NONINTERACTIVE=1;GIT_TERMINAL_PROMPT=0"
 )
 
+add_executable(artifact_ops_smoke_test artifact_ops_smoke_test.cpp)
+target_compile_features(artifact_ops_smoke_test PRIVATE cxx_std_23)
+target_link_libraries(artifact_ops_smoke_test PRIVATE kano::backlog_ops KanoInfra::process)
+target_include_directories(artifact_ops_smoke_test PRIVATE ${_jsoncpp_include_dir})
+add_dependencies(artifact_ops_smoke_test kano_backlog_cli)
+set(KB_TEST_ARTIFACT "[bdd][featured][feature:artifact-registry][scenario:KOB-TSK-0165] Verified materialization and guarded rolling retention")
+add_test(NAME "${KB_TEST_ARTIFACT}" COMMAND artifact_ops_smoke_test $<TARGET_FILE:kano_backlog_cli>)
+set_tests_properties("${KB_TEST_ARTIFACT}" PROPERTIES
+    TIMEOUT 120
+    ENVIRONMENT "KANO_UNATTENDED=1;CI=true;KANO_BACKLOG_NONINTERACTIVE=1;KANO_TEST_NONINTERACTIVE=1;GIT_TERMINAL_PROMPT=0"
+)
+
 add_executable(metadata_index_smoke_test
     metadata_index_smoke_test.cpp
 )

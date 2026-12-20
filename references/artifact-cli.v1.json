@@ -1,0 +1,177 @@
+{
+  "schema": "kob.artifact.cli.v1",
+  "consumer": "KOA-TSK-0483",
+  "executable": "kano-backlog",
+  "prefix_alias": "kob",
+  "response_envelope": "kob.artifact.v1",
+  "response_schema": "artifact-registry.schema.json",
+  "fixtures": "artifact-registry.fixture.json",
+  "common": {
+    "required": ["--product"],
+    "optional": ["--backlog-root", "--format"],
+    "format": "json",
+    "root": "Pass an explicit trusted shared root containing products/<product> or resolve through the KOB project config.",
+    "selectors": "Exact and conjunctive. Resolve defaults to candidate unless identity or version is explicit.",
+    "channel": ["candidate", "accepted"],
+    "boolean_flags": ["--confirm"],
+    "integers": {
+      "--limit": [1,200],
+      "--before-sequence": [0,9223372036854775807],
+      "--keep-last": [1,1000],
+      "--ttl-seconds": [1,86400]
+    },
+    "defaults": {
+      "--limit": 50,
+      "--keep-last": 3
+    },
+    "limits_bytes": {
+      "manifest": 65536,
+      "payload": 33554432,
+      "materialized": 67108864
+    },
+    "exit": {
+      "0": "ok",
+      "1": "operation rejected",
+      "2": "command usage rejected"
+    }
+  },
+  "operations": {
+    "list": {
+      "argv": ["artifact", "list"],
+      "required": [],
+      "optional": ["--item-id", "--family", "--artifact-version", "--filename", "--kind", "--channel", "--artifact-id", "--limit", "--before-sequence"],
+      "success": ["artifacts", "next_before_sequence"]
+    },
+    "search": {
+      "argv": ["artifact", "search"],
+      "required": [],
+      "optional": ["--item-id", "--family", "--artifact-version", "--filename", "--kind", "--channel", "--artifact-id", "--limit", "--before-sequence", "--query"],
+      "success": ["artifacts", "next_before_sequence"]
+    },
+    "resolve": {
+      "argv": ["artifact", "resolve"],
+      "required": [],
+      "optional": ["--item-id", "--family", "--artifact-version", "--filename", "--kind", "--channel", "--artifact-id", "--expected-sha256", "--expected-materialized-sha256"],
+      "success": ["artifact"]
+    },
+    "show": {
+      "argv": ["artifact", "show"],
+      "required": ["--artifact-id"],
+      "optional": ["--expected-sha256", "--expected-materialized-sha256"],
+      "success": ["artifact"]
+    },
+    "status": {
+      "argv": ["artifact", "status"],
+      "required": ["--artifact-id"],
+      "optional": ["--expected-sha256", "--expected-materialized-sha256"],
+      "success": ["artifact|retirement"]
+    },
+    "register": {
+      "argv": ["artifact", "register"],
+      "required": ["--agent", "--item-id", "--family", "--artifact-version", "--kind", "--blob-id"],
+      "optional": ["--entry", "--keep-last", "--expected-sha256", "--expected-materialized-sha256"],
+      "success": ["artifact"]
+    },
+    "publish": {
+      "argv": ["artifact", "publish"],
+      "required": ["--agent", "--item-id", "--family", "--artifact-version", "--kind", "--filename", "--media-type"],
+      "optional": ["--inbox-name", "--entry", "--keep-last", "--expected-sha256", "--expected-materialized-sha256"],
+      "success": ["artifact"]
+    },
+    "materialize": {
+      "argv": ["artifact", "materialize"],
+      "required": ["--artifact-id", "--workspace", "--expected-sha256"],
+      "optional": ["--expected-materialized-sha256"],
+      "success": ["artifact", "receipt"]
+    },
+    "promote": {
+      "argv": ["artifact", "promote"],
+      "required": ["--agent", "--artifact-id"],
+      "optional": ["--expected-sha256", "--expected-materialized-sha256"],
+      "success": ["artifact"]
+    },
+    "pin": {
+      "argv": ["artifact", "pin"],
+      "required": ["--agent", "--artifact-id", "--reference"],
+      "optional": ["--expected-sha256", "--expected-materialized-sha256"],
+      "success": ["artifact"]
+    },
+    "unpin": {
+      "argv": ["artifact", "unpin"],
+      "required": ["--agent", "--artifact-id", "--reference"],
+      "optional": ["--expected-sha256", "--expected-materialized-sha256"],
+      "success": ["artifact"]
+    },
+    "reference.add": {
+      "argv": ["artifact", "reference", "add"],
+      "required": ["--agent", "--artifact-id", "--reference"],
+      "optional": ["--expected-sha256", "--expected-materialized-sha256"],
+      "success": ["artifact"]
+    },
+    "reference.remove": {
+      "argv": ["artifact", "reference", "remove"],
+      "required": ["--agent", "--artifact-id", "--reference"],
+      "optional": ["--expected-sha256", "--expected-materialized-sha256"],
+      "success": ["artifact"]
+    },
+    "lease.acquire": {
+      "argv": ["artifact", "lease", "acquire"],
+      "required": ["--agent", "--artifact-id", "--holder", "--ttl-seconds"],
+      "optional": ["--expected-sha256", "--expected-materialized-sha256"],
+      "success": ["artifact", "lease"]
+    },
+    "lease.release": {
+      "argv": ["artifact", "lease", "release"],
+      "required": ["--agent", "--artifact-id", "--lease-id"],
+      "optional": ["--expected-sha256", "--expected-materialized-sha256"],
+      "success": ["artifact"]
+    },
+    "policy.set": {
+      "argv": ["artifact", "policy", "set"],
+      "required": ["--agent", "--family", "--keep-last"],
+      "optional": [],
+      "success": ["family", "keep_last"]
+    },
+    "retention.plan": {
+      "argv": ["artifact", "retention", "plan"],
+      "required": ["--family"],
+      "optional": ["--artifact-id"],
+      "success": ["plan"]
+    },
+    "retention.apply": {
+      "argv": ["artifact", "retention", "apply"],
+      "required": ["--agent", "--family", "--plan-hash", "--confirm"],
+      "optional": ["--artifact-id"],
+      "success": ["plan_hash", "retired_ids", "replayed"]
+    }
+  },
+  "errors": {
+    "invalid_argument": "Check spelling, types, required values and ranges.",
+    "product_not_found": "Configure the product or provide its trusted shared root.",
+    "scope_mismatch": "The registry is bound to another product.",
+    "owner_not_unique": "Select exactly one canonical owner with a UID.",
+    "not_found": "No match at this node.",
+    "ambiguous_artifact": "Supply a single family or an exact identity.",
+    "no_baseline": "No matching acceptance. Never substitute a candidate.",
+    "version_conflict": "Choose a new version. Existing bytes and locator are immutable.",
+    "artifact_retired": "Select a live artifact. Inspect status for a tombstone.",
+    "payload_missing": "Obtain the controlled pair from its owner before use.",
+    "invalid_manifest": "Check the exact manifest schema, binding and digest.",
+    "digest_mismatch": "Reject the corrupted or substituted bytes.",
+    "size_mismatch": "Reject the truncated or substituted bytes.",
+    "size_limit": "Use a supported bounded payload.",
+    "invalid_archive": "Provide one regular named HTML member in a supported ZIP.",
+    "unsafe_path": "Supply a safe name and a real directory outside product storage.",
+    "destination_exists": "Use an empty assigned workspace. No overwrite occurred.",
+    "stale_artifact": "Reconcile the expected container or file digest.",
+    "reference_not_found": "No matching durable reference or pin.",
+    "lease_not_found": "Lease expired, was released or belongs to another artifact.",
+    "confirmation_required": "Review the preview and provide its hash and explicit confirmation.",
+    "stale_plan": "Discard the old approval and review a fresh plan.",
+    "cleanup_pending": "Retirement committed. Repair the exact pair and replay the approved request.",
+    "registry_busy": "Retry with the same identity after bounded backoff.",
+    "registry_error": "Inspect the local registry. Do not rebuild it as a disposable cache.",
+    "unsupported_registry": "Use a compatible registry reader.",
+    "storage_error": "Inspect local file state before retrying."
+  }
+}

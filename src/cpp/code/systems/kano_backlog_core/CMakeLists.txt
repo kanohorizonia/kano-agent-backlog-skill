@@ -19,6 +19,8 @@ target_sources(kano_backlog_core
     state/private/state_machine.cpp
     validation/public/kano/backlog_core/validation/validator.hpp
     validation/private/validator.cpp
+    validation/public/kano/backlog_core/validation/sha256.hpp
+    validation/private/sha256.cpp
     refs/public/kano/backlog_core/refs/ref_parser.hpp
     refs/private/ref_parser.cpp
     refs/public/kano/backlog_core/refs/ref_resolver.hpp

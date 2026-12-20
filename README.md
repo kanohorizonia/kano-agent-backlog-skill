@@ -207,6 +207,7 @@ not a current UI screenshot.
 - [Configuration](docs/configuration.md)
 - [Usage examples](docs/usage-examples.md)
 - [Worksets](docs/workset.md)
+- [Artifact discovery, verified materialization and retention](docs/artifact-registry.md)
 - [Topics](docs/topic.md)
 - [Version policy](docs/version-policy.md)
 - [Release channels](docs/release-channels.md)

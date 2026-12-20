@@ -17,6 +17,7 @@ OPTIONS:
   -s,     --sandbox TEXT      Sandbox name
 
 SUBCOMMANDS:
+  artifact                    Discover, verify and retain controlled artifacts (JSON v1)
   workitem, item              Work item operations
   config                      Configuration management
   doctor                      Environment healthy check

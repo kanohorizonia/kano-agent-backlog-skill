@@ -673,7 +673,10 @@ int main() {
                      "Alpha upstream root blocker",
                      "Blocked",
                      "PRA-EPIC-0001",
-                     "Root dependency blocker for blocker-chain review coverage.",
+                     "Root dependency blocker for blocker-chain review coverage.\n\n"
+                     "## Worklog\n\n"
+                     "2026-06-14 17:00 [agent=codex] Build failed on the upstream dependency.\n"
+                     "2026-06-14 17:10 [agent=codex] Validation blocked: test blocked by the upstream dependency.\n",
                      "links:\n"
                      "  relates: []\n"
                      "  blocks:\n"
@@ -2154,6 +2157,42 @@ int main() {
                "command preview should expose generated KOBQL");
         expect(preview["mutation_allowed"].asBool() == false, "command preview must stay read-only");
 
+        auto previewAmbiguous = service.PreviewCommand("show ready and done tasks", allOptions);
+        expect(previewAmbiguous.isMember("error"),
+               "ambiguous command phrase should fail closed");
+        expect(previewAmbiguous["error"].asString().find("Ambiguous") != std::string::npos,
+               "ambiguous command phrase should explain the conflict");
+        expect(!previewAmbiguous.isMember("generated_kobql") &&
+                   !previewAmbiguous.isMember("preview"),
+               "ambiguous command phrase must not produce a preview");
+        expect(previewAmbiguous["mutation_allowed"].asBool() == false,
+               "ambiguous command preview must stay read-only");
+
+        auto previewAmbiguousType = service.PreviewCommand("show ready bugs and features", allOptions);
+        expect(previewAmbiguousType.isMember("error"),
+               "ambiguous type phrase should fail closed");
+        expect(!previewAmbiguousType.isMember("preview"),
+               "ambiguous type phrase must not produce a preview");
+
+        auto previewUnsupported = service.PreviewCommand("frobnicate the wombat", allOptions);
+        expect(previewUnsupported.isMember("error"),
+               "unsupported command phrase should fail closed");
+        expect(previewUnsupported["error"].asString().find("Unsupported") != std::string::npos,
+               "unsupported command phrase should return a useful parse error");
+        expect(!previewUnsupported.isMember("generated_kobql") &&
+                   !previewUnsupported.isMember("preview"),
+               "unsupported command phrase must not execute or preview");
+        expect(previewUnsupported["mutation_allowed"].asBool() == false,
+               "unsupported command preview must stay read-only");
+
+        auto previewInjection =
+            service.PreviewCommand("delete all done tasks; DROP TABLE items; state:Done", allOptions);
+        expect(previewInjection["mutation_allowed"].asBool() == false &&
+                   previewInjection["read_only"].asBool(),
+               "injection-like command phrase must stay read-only");
+        expect(previewInjection["generated_kobql"].asString() == "state:Done type:Task",
+               "injection-like input should only preview deterministic filters, never execute");
+
         auto exactRoute = service.RecommendCapabilityRoute("product-alpha", "PRA-FTR-0002");
         expect(!exactRoute.isMember("error"), "exact capability route should not fail");
         expect(exactRoute["status"].asString() == "routed", "exact capability route should be routed");
@@ -2534,6 +2573,62 @@ int main() {
         expect(evidence["evidence"]["signals"]["artifact"].asBool(), "evidence detail should detect artifact signal");
         expect(evidence["evidence"]["signals"]["validation"].asBool(), "evidence detail should detect validation signal");
         expect(evidence["worklog_events"].size() >= 3, "evidence detail should expose worklog events");
+
+        const auto matrix_status = [](const Json::Value& detail, const std::string& name) {
+            for (const auto& check : detail["evidence"]["validation_matrix"]) {
+                if (check["name"].asString() == name) {
+                    return check["status"].asString();
+                }
+            }
+            return std::string("missing-check");
+        };
+
+        auto fullEvidence = service.GetEvidenceDetail("product-alpha", "PRA-TSK-0005");
+        expect(fullEvidence["evidence"]["missing"].empty(),
+               "full-evidence item should report no missing evidence");
+        expect(matrix_status(fullEvidence, "test") == "passed",
+               "full-evidence validation matrix should show passed test");
+        auto fullPartial = service.RenderItemPartial("product-alpha", "PRA-TSK-0005");
+        expect(fullPartial.find("Validation matrix:") != std::string::npos &&
+                   fullPartial.find("pill passed") != std::string::npos,
+               "full-evidence detail should render the validation matrix");
+        expect_in_order(fullPartial,
+                        {">Evidence<", "Validation matrix:", "Raw markdown / full file"},
+                        "evidence summary should render above the raw markdown");
+
+        auto partialEvidence = service.GetEvidenceDetail("product-alpha", "PRA-TSK-0007");
+        expect(!partialEvidence["evidence"]["missing"].empty(),
+               "partial-evidence item should report missing evidence");
+        expect(matrix_status(partialEvidence, "test") == "passed" &&
+                   matrix_status(partialEvidence, "deployment") == "not-run",
+               "partial-evidence matrix should distinguish passed from not-run");
+        auto partialPartial = service.RenderItemPartial("product-alpha", "PRA-TSK-0007");
+        expect(partialPartial.find("Missing:") != std::string::npos &&
+                   partialPartial.find("pill missing") != std::string::npos,
+               "partial-evidence detail should render missing evidence pills");
+
+        auto missingEvidence = service.GetEvidenceDetail("product-alpha", "PRA-TSK-0006");
+        expect(missingEvidence["evidence"]["score"].asUInt64() == 0 &&
+                   missingEvidence["evidence"]["missing"].size() == 4,
+               "missing-evidence item should report every missing signal");
+        expect(matrix_status(missingEvidence, "build") == "not-run" &&
+                   matrix_status(missingEvidence, "test") == "not-run" &&
+                   matrix_status(missingEvidence, "deployment") == "not-run",
+               "missing-evidence matrix should be all not-run");
+        auto missingPartial = service.RenderItemPartial("product-alpha", "PRA-TSK-0006");
+        expect(missingPartial.find("Evidence score: 0") != std::string::npos &&
+                   missingPartial.find("pill missing") != std::string::npos,
+               "missing-evidence detail should visibly render zero score and missing pills");
+
+        auto blockedEvidence = service.GetEvidenceDetail("product-alpha", "PRA-TSK-0010");
+        expect(matrix_status(blockedEvidence, "build") == "failed" &&
+                   matrix_status(blockedEvidence, "test") == "blocked" &&
+                   matrix_status(blockedEvidence, "deployment") == "not-run",
+               "validation matrix should distinguish failed, blocked, and not-run");
+        auto blockedPartial = service.RenderItemPartial("product-alpha", "PRA-TSK-0010");
+        expect(blockedPartial.find("pill blocked") != std::string::npos &&
+                   blockedPartial.find("pill failed") != std::string::npos,
+               "blocked-evidence detail should render blocked and failed matrix pills");
 
         auto topicHome = service.BuildTopicHome("Native Migration", allOptions);
         expect(topicHome["items"].size() >= 1, "topic home should include seeded topic item");

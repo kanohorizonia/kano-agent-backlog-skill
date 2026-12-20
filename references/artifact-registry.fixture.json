@@ -1,0 +1,214 @@
+{
+  "schema": "kob.artifact.fixture.v1",
+  "description": "Independent v1 responses from an isolated sample product. The plan targets an older managed candidate. The registered ZIP remains externally owned.",
+  "examples": [
+    {
+      "artifact": {
+        "agent": "example",
+        "artifact_id": "art-9e4fbb746b02fd83d3db280acab92a46459af450d278f6fcdd419c212f7bfedb",
+        "byte_count": 137,
+        "channel": "candidate",
+        "family": "prototype",
+        "filename": "design.html",
+        "item_id": "SMP-TSK-0001",
+        "item_uid": "019c11e6-de87-7218-b89b-38c2e4e9cabd",
+        "kind": "html-prototype",
+        "leases": [],
+        "materialized_byte_count": 19,
+        "materialized_sha256": "8c0b5824829c211c74f63331e3d6f43cc6d29d4f1b9e5a7dd53abc26bc96d195",
+        "media_type": "text/html",
+        "pins": [],
+        "product": "sample",
+        "publication": {"git": "unknown", "local": "present", "remote": "unknown"},
+        "publication_sequence": 1,
+        "published_at_unix": 1797730891,
+        "references": [],
+        "retention": {"keep_last": 3, "policy": "rolling"},
+        "schema": "kob.artifact.record.v1",
+        "sha256": "7544a537d7a0e0e669622d7aff93c46ca78566df95004296d28e8124e2a44b0b",
+        "source_filename": "design.zip",
+        "source_media_type": "application/zip",
+        "storage": {
+          "blob_id": "blob-sample",
+          "entry": "design.html",
+          "kind": "controlled_blob",
+          "manifest_sha256": "9917e497ef67768588e945e9e6eca9c62b876dc895cc96ba718af918198a2927"
+        },
+        "version": "V9"
+      },
+      "ok": true,
+      "operation": "register",
+      "schema": "kob.artifact.v1"
+    },
+    {
+      "error": {"code": "no_baseline", "message": "No accepted baseline matches the selection."},
+      "ok": false,
+      "operation": "resolve",
+      "schema": "kob.artifact.v1"
+    },
+    {
+      "artifact": {
+        "agent": "example",
+        "artifact_id": "art-9e4fbb746b02fd83d3db280acab92a46459af450d278f6fcdd419c212f7bfedb",
+        "byte_count": 137,
+        "channel": "candidate",
+        "family": "prototype",
+        "filename": "design.html",
+        "item_id": "SMP-TSK-0001",
+        "item_uid": "019c11e6-de87-7218-b89b-38c2e4e9cabd",
+        "kind": "html-prototype",
+        "leases": [
+          {
+            "expires_at_unix": 1797731493,
+            "holder": "work-1",
+            "lease_id": "lease-ec4587676b0eda684f598ffbc301674dfe57edf18aee7068d36dc2713fb5a3fa"
+          }
+        ],
+        "materialized_byte_count": 19,
+        "materialized_sha256": "8c0b5824829c211c74f63331e3d6f43cc6d29d4f1b9e5a7dd53abc26bc96d195",
+        "media_type": "text/html",
+        "pins": [],
+        "product": "sample",
+        "publication": {"git": "unknown", "local": "present", "remote": "unknown"},
+        "publication_sequence": 1,
+        "published_at_unix": 1797730891,
+        "references": [],
+        "retention": {"keep_last": 3, "policy": "rolling"},
+        "schema": "kob.artifact.record.v1",
+        "sha256": "7544a537d7a0e0e669622d7aff93c46ca78566df95004296d28e8124e2a44b0b",
+        "source_filename": "design.zip",
+        "source_media_type": "application/zip",
+        "storage": {
+          "blob_id": "blob-sample",
+          "entry": "design.html",
+          "kind": "controlled_blob",
+          "manifest_sha256": "9917e497ef67768588e945e9e6eca9c62b876dc895cc96ba718af918198a2927"
+        },
+        "version": "V9"
+      },
+      "lease": {
+        "expires_at_unix": 1797731493,
+        "holder": "work-1",
+        "lease_id": "lease-ec4587676b0eda684f598ffbc301674dfe57edf18aee7068d36dc2713fb5a3fa"
+      },
+      "ok": true,
+      "operation": "lease.acquire",
+      "schema": "kob.artifact.v1"
+    },
+    {
+      "artifact": {
+        "agent": "example",
+        "artifact_id": "art-9e4fbb746b02fd83d3db280acab92a46459af450d278f6fcdd419c212f7bfedb",
+        "byte_count": 137,
+        "channel": "candidate",
+        "family": "prototype",
+        "filename": "design.html",
+        "item_id": "SMP-TSK-0001",
+        "item_uid": "019c11e6-de87-7218-b89b-38c2e4e9cabd",
+        "kind": "html-prototype",
+        "leases": [
+          {
+            "expires_at_unix": 1797731493,
+            "holder": "work-1",
+            "lease_id": "lease-ec4587676b0eda684f598ffbc301674dfe57edf18aee7068d36dc2713fb5a3fa"
+          }
+        ],
+        "materialized_byte_count": 19,
+        "materialized_sha256": "8c0b5824829c211c74f63331e3d6f43cc6d29d4f1b9e5a7dd53abc26bc96d195",
+        "media_type": "text/html",
+        "pins": [],
+        "product": "sample",
+        "publication": {"git": "unknown", "local": "present", "remote": "unknown"},
+        "publication_sequence": 1,
+        "published_at_unix": 1797730891,
+        "references": [],
+        "retention": {"keep_last": 3, "policy": "rolling"},
+        "schema": "kob.artifact.record.v1",
+        "sha256": "7544a537d7a0e0e669622d7aff93c46ca78566df95004296d28e8124e2a44b0b",
+        "source_filename": "design.zip",
+        "source_media_type": "application/zip",
+        "storage": {
+          "blob_id": "blob-sample",
+          "entry": "design.html",
+          "kind": "controlled_blob",
+          "manifest_sha256": "9917e497ef67768588e945e9e6eca9c62b876dc895cc96ba718af918198a2927"
+        },
+        "version": "V9"
+      },
+      "ok": true,
+      "operation": "materialize",
+      "receipt": {
+        "artifact_id": "art-9e4fbb746b02fd83d3db280acab92a46459af450d278f6fcdd419c212f7bfedb",
+        "byte_count": 137,
+        "filename": "design.html",
+        "materialized_byte_count": 19,
+        "materialized_sha256": "8c0b5824829c211c74f63331e3d6f43cc6d29d4f1b9e5a7dd53abc26bc96d195",
+        "outcome": "materialized",
+        "relative_path": "design.html",
+        "sha256": "7544a537d7a0e0e669622d7aff93c46ca78566df95004296d28e8124e2a44b0b",
+        "version": "V9"
+      },
+      "schema": "kob.artifact.v1"
+    },
+    {
+      "ok": true,
+      "operation": "retention.plan",
+      "plan": {
+        "artifact_id": "art-bbff36673addf902f22d788ff7cdea77a0c17e13210d8c788e1470eb9181d183",
+        "eligible_ids": ["art-bbff36673addf902f22d788ff7cdea77a0c17e13210d8c788e1470eb9181d183"],
+        "entries": [
+          {
+            "artifact_id": "art-bbff36673addf902f22d788ff7cdea77a0c17e13210d8c788e1470eb9181d183",
+            "byte_count": 19,
+            "channel": "candidate",
+            "decision": "reclaim",
+            "leases": [],
+            "pins": [],
+            "publication_sequence": 2,
+            "reasons": ["outside_window"],
+            "references": [],
+            "sha256": "8c0b5824829c211c74f63331e3d6f43cc6d29d4f1b9e5a7dd53abc26bc96d195",
+            "version": "V10"
+          }
+        ],
+        "family": "prototype",
+        "keep_last": 1,
+        "plan_hash": "1d39ac72a581bf05a434953d8b708e126893d12c778916ba31b465857fe8e90b",
+        "product": "sample",
+        "revision": 11
+      },
+      "schema": "kob.artifact.v1"
+    },
+    {
+      "ok": true,
+      "operation": "retention.apply",
+      "plan_hash": "1d39ac72a581bf05a434953d8b708e126893d12c778916ba31b465857fe8e90b",
+      "replayed": false,
+      "retired_ids": ["art-bbff36673addf902f22d788ff7cdea77a0c17e13210d8c788e1470eb9181d183"],
+      "schema": "kob.artifact.v1"
+    },
+    {
+      "ok": true,
+      "operation": "status",
+      "retirement": {
+        "agent": "example",
+        "artifact_id": "art-bbff36673addf902f22d788ff7cdea77a0c17e13210d8c788e1470eb9181d183",
+        "cleanup_pending": false,
+        "family": "prototype",
+        "plan_hash": "1d39ac72a581bf05a434953d8b708e126893d12c778916ba31b465857fe8e90b",
+        "product": "sample",
+        "publication_sequence": 2,
+        "retired_at_unix": 1797730892,
+        "sha256": "8c0b5824829c211c74f63331e3d6f43cc6d29d4f1b9e5a7dd53abc26bc96d195",
+        "version": "V10"
+      },
+      "schema": "kob.artifact.v1"
+    },
+    {
+      "error": {"code": "artifact_retired", "message": "Artifact has been retired."},
+      "ok": false,
+      "operation": "materialize",
+      "schema": "kob.artifact.v1"
+    }
+  ]
+}

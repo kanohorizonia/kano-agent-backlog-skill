@@ -802,6 +802,12 @@ For testing, prototyping, or demos without affecting production backlog:
 
 ## Artifacts policy (local-first)
 
+- For versioned attachments use `kob artifact`. See the [registry guide](docs/artifact-registry.md)
+  and [KOA CLI contract](references/artifact-cli.v1.json). Publish disposable
+  drafts from the product inbox. Register selected existing controlled blobs
+  in place. Resolve a candidate or accepted baseline explicitly, then lease
+  and materialize the exact ID. Review retention plans before confirmed apply.
+- Use the existing attachment workflow below for ordinary evidence links.
 - Storage locations:
   - Shared across products: `_kano/backlog/_shared/artifacts/<ITEM_ID>/` (use `--shared`).
   - Product-local: `_kano/backlog/products/<product>/artifacts/<ITEM_ID>/` (use `--no-shared`).

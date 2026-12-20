@@ -11,6 +11,7 @@ If you are reading the repository directly, start here instead of `docs/index.md
 
 - [Quick start](quick-start.md)
 - [Agent quick start](agent-quick-start.md)
+- [KOBQL and saved review views](kobql.md)
 - [Installation](installation.md)
 - [Configuration](configuration.md)
 - [Maintainer automation](maintainer-automation.md)

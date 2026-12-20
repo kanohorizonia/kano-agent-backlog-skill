@@ -1,160 +1,160 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/CHANGELOG</loc>
-    <lastmod>2026-12-20T01:57:16.989Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.634Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/CONTRIBUTING</loc>
-    <lastmod>2026-12-20T01:57:16.981Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.621Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/REFERENCE</loc>
-    <lastmod>2026-12-20T01:57:16.985Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.628Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/api/native</loc>
-    <lastmod>2026-12-20T01:57:17.283Z</lastmod>
+    <lastmod>2026-12-20T07:04:03.210Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/api/overview</loc>
-    <lastmod>2026-12-20T01:57:17.283Z</lastmod>
+    <lastmod>2026-12-20T07:04:03.210Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/automation/docs-pipeline</loc>
-    <lastmod>2026-12-20T01:57:17.086Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.815Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/automation/maintainer-automation</loc>
-    <lastmod>2026-12-20T01:57:17.082Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.807Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/cli/commands</loc>
-    <lastmod>2026-12-20T01:57:17.252Z</lastmod>
+    <lastmod>2026-12-20T07:04:03.153Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/guides/agent-quick-start</loc>
-    <lastmod>2026-12-20T01:57:17.008Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.665Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/guides/codex-for-oss</loc>
-    <lastmod>2026-12-20T01:57:17.049Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.745Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/guides/configuration</loc>
-    <lastmod>2026-12-20T01:57:17.016Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.679Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/guides/demo-maintenance</loc>
-    <lastmod>2026-12-20T01:57:17.045Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.735Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/guides/experimental-features</loc>
-    <lastmod>2026-12-20T01:57:17.053Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.753Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/guides/installation</loc>
-    <lastmod>2026-12-20T01:57:17.012Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.672Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/guides/native-cli-direction</loc>
-    <lastmod>2026-12-20T01:57:17.041Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.727Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/guides/quick-start</loc>
-    <lastmod>2026-12-20T01:57:17.004Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.658Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/guides/release-channels</loc>
-    <lastmod>2026-12-20T01:57:17.036Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.717Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/guides/tokenizer-adapters</loc>
-    <lastmod>2026-12-20T01:57:17.061Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.770Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/guides/tokenizer-cli-reference</loc>
-    <lastmod>2026-12-20T01:57:17.069Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.784Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/guides/tokenizer-configuration</loc>
-    <lastmod>2026-12-20T01:57:17.065Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.777Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/guides/tokenizer-performance</loc>
-    <lastmod>2026-12-20T01:57:17.078Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.799Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/guides/tokenizer-quickstart</loc>
-    <lastmod>2026-12-20T01:57:17.057Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.762Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/guides/tokenizer-troubleshooting</loc>
-    <lastmod>2026-12-20T01:57:17.074Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.791Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/guides/topic</loc>
-    <lastmod>2026-12-20T01:57:17.028Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.699Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/guides/usage-examples</loc>
-    <lastmod>2026-12-20T01:57:17.020Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.686Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/guides/version-policy</loc>
-    <lastmod>2026-12-20T01:57:17.032Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.708Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/guides/workset</loc>
-    <lastmod>2026-12-20T01:57:17.024Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.693Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/</loc>
-    <lastmod>2026-12-20T01:57:16.960Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.585Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/references/bases</loc>
-    <lastmod>2026-12-20T01:57:17.107Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.887Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/references/config-simplification</loc>
-    <lastmod>2026-12-20T01:57:17.109Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.892Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/references/context_graph</loc>
-    <lastmod>2026-12-20T01:57:17.112Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.896Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/references/cross-product-migration-contract</loc>
-    <lastmod>2026-12-20T01:57:17.114Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.900Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/references/embedding_pipeline</loc>
-    <lastmod>2026-12-20T01:57:17.117Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.905Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/references/gitignore</loc>
-    <lastmod>2026-12-20T01:57:17.120Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.909Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/references/indexing</loc>
-    <lastmod>2026-12-20T01:57:17.122Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.913Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/references/logging</loc>
-    <lastmod>2026-12-20T01:57:17.125Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.917Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/references/processes</loc>
-    <lastmod>2026-12-20T01:57:17.127Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.921Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/references/product-prefix-migration-contract</loc>
-    <lastmod>2026-12-20T01:57:17.130Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.925Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/references/project-config-implementation</loc>
-    <lastmod>2026-12-20T01:57:17.132Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.929Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/references/schema</loc>
-    <lastmod>2026-12-20T01:57:17.135Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.933Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/references/skill-developer-checklist</loc>
-    <lastmod>2026-12-20T01:57:17.137Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.938Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/references/templates</loc>
-    <lastmod>2026-12-20T01:57:17.140Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.943Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/references/views</loc>
-    <lastmod>2026-12-20T01:57:17.142Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.947Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/references/workflow</loc>
-    <lastmod>2026-12-20T01:57:17.145Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.951Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/releases/0.0.1</loc>
-    <lastmod>2026-12-20T01:57:17.090Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.826Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/releases/0.0.2</loc>
-    <lastmod>2026-12-20T01:57:17.093Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.834Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/releases/0.0.3</loc>
-    <lastmod>2026-12-20T01:57:17.095Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.844Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/releases/0.0.4</loc>
-    <lastmod>2026-12-20T01:57:17.098Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.857Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/releases/changelog</loc>
-    <lastmod>2026-12-20T01:57:17.102Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.870Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/skill/changelog</loc>
-    <lastmod>2026-12-20T01:57:16.977Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.614Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/skill/guide</loc>
-    <lastmod>2026-12-20T01:57:16.969Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.601Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/skill/readme</loc>
-    <lastmod>2026-12-20T01:57:16.964Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.594Z</lastmod>
   </url><url>
     <loc>https://agentskill-backlog.kanohorizonia.com/skill/reference</loc>
-    <lastmod>2026-12-20T01:57:16.973Z</lastmod>
+    <lastmod>2026-12-20T07:04:02.608Z</lastmod>
   </url></urlset>

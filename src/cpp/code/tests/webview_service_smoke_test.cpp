@@ -2110,6 +2110,44 @@ int main() {
         expect(!kobql.isMember("error"), "KOBQL query should run");
         expect(kobql["total"].asUInt64() == 1, "KOBQL query should filter by state, type, and topic");
 
+        auto kobqlProductStateType =
+            service.RunKobql("product:product-alpha state:Done type:Task", allOptions);
+        expect(!kobqlProductStateType.isMember("error"),
+               "KOBQL product/state/type query should run");
+        expect(kobqlProductStateType["total"].asUInt64() >= 2,
+               "KOBQL product/state/type query should include done alpha tasks");
+        for (const auto& item : kobqlProductStateType["items"]) {
+            expect(item["product"].asString() == "product-alpha",
+                   "KOBQL product filter should only return the selected product");
+            expect(item["state"].asString() == "Done",
+                   "KOBQL state filter should only return the selected state");
+            expect(item["type"].asString() == "Task",
+                   "KOBQL type filter should only return the selected type");
+        }
+
+        auto kobqlText =
+            service.RunKobql("product:product-alpha text:expansion-body-only-token", allOptions);
+        expect(!kobqlText.isMember("error"), "KOBQL text query should run");
+        expect(kobqlText["total"].asUInt64() >= 1,
+               "KOBQL text query should match body-only tokens");
+
+        auto kobqlUnsupported = service.RunKobql("state:Ready owner:koa", allOptions);
+        expect(kobqlUnsupported.isMember("error"),
+               "KOBQL unsupported key should fail closed");
+        expect(kobqlUnsupported["unsupported_tokens"].size() == 1,
+               "KOBQL unsupported key should be reported");
+        expect(kobqlUnsupported["unsupported_tokens"][0].asString() == "owner:koa",
+               "KOBQL unsupported token should name the rejected token");
+
+        auto reviewView = service.RunSavedView("needs-review", allOptions);
+        expect(!reviewView.isMember("error"), "needs-review saved view should run");
+        expect(reviewView["view"]["kobql"].asString() == "state:Review",
+               "needs-review saved view should expose its KOBQL");
+        for (const auto& item : reviewView["result"]["items"]) {
+            expect(item["state"].asString() == "Review",
+                   "needs-review saved view should only return review items");
+        }
+
         auto preview = service.PreviewCommand("show ready tasks", allOptions);
         expect(!preview.isMember("error"), "command preview should parse supported phrase");
         expect(preview["generated_kobql"].asString().find("state:Ready") != std::string::npos,

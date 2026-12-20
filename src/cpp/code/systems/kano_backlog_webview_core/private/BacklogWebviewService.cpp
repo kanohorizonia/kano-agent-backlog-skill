@@ -476,6 +476,14 @@ std::string RenderEvidenceSummaryPartial(const Json::Value& evidence) {
     }
     html += "</div>";
   }
+  if (!evidence["validation_matrix"].empty()) {
+    html += "<div class=\"muted\">Validation matrix: ";
+    for (const auto& check : evidence["validation_matrix"]) {
+      html += HtmlEscape(check.get("name", "").asString()) + " " +
+              RenderPill(check.get("status", "unknown").asString()) + " ";
+    }
+    html += "</div>";
+  }
   return html;
 }
 
@@ -1349,21 +1357,36 @@ Json::Value BuildEvidenceSummary(const Json::Value& item) {
   if (!hasCommit) summary["missing"].append("commit");
   if (!hasWorkOrder) summary["missing"].append("work_order");
 
+  const auto checkState = [&combined](const std::vector<std::string>& blockedTerms,
+                                      const std::vector<std::string>& failedTerms,
+                                      bool passedSignal) {
+    if (ContentContainsAny(combined, blockedTerms)) {
+      return "blocked";
+    }
+    if (ContentContainsAny(combined, failedTerms)) {
+      return "failed";
+    }
+    return passedSignal ? "passed" : "not-run";
+  };
   Json::Value matrix(Json::arrayValue);
   matrix.append(MakeValidationCheck(
       "build",
-      ContentContainsAny(combined, {"build failed", "build: FAIL"}) ? "failed" :
-          (ContentContainsAny(combined, {"build", "build-dev", "build-release"}) ? "passed" : "not-run"),
+      checkState({"build blocked", "build: blocked", "build is blocked"},
+                 {"build failed", "build: FAIL"},
+                 ContentContainsAny(combined, {"build", "build-dev", "build-release"})),
       "Matched build terms in item body/worklog"));
   matrix.append(MakeValidationCheck(
       "test",
-      ContentContainsAny(combined, {"test failed", "quick-test failed", "FAIL"}) ? "failed" :
-          (ContentContainsAny(combined, {"test", "quick-test", "PASS"}) ? "passed" : "not-run"),
+      checkState({"test blocked", "tests blocked", "quick-test blocked",
+                  "validation blocked", "test: blocked"},
+                 {"test failed", "quick-test failed", "FAIL"},
+                 ContentContainsAny(combined, {"test", "quick-test", "PASS"})),
       "Matched test terms in item body/worklog"));
   matrix.append(MakeValidationCheck(
       "deployment",
-      ContentContainsAny(combined, {"deploy failed", "deployment failed"}) ? "failed" :
-          (hasDeploy ? "passed" : "not-run"),
+      checkState({"deploy blocked", "deployment blocked", "deployment: blocked"},
+                 {"deploy failed", "deployment failed"},
+                 hasDeploy),
       "Matched deployment/release terms in item body/worklog"));
   summary["validation_matrix"] = matrix;
 
@@ -5977,38 +6000,66 @@ Json::Value BacklogWebviewService::PreviewCommand(const std::string& phrase,
     return response;
   }
 
-  std::string kobql;
+  std::vector<std::string> stateFilters;
   if (ContentContainsAny(lowered, {"ready"})) {
-    kobql += "state:Ready ";
+    stateFilters.emplace_back("Ready");
   }
   if (ContentContainsAny(lowered, {"review"})) {
-    kobql += "state:Review ";
+    stateFilters.emplace_back("Review");
   }
   if (ContentContainsAny(lowered, {"blocked", "blocker"})) {
-    kobql += "state:Blocked ";
+    stateFilters.emplace_back("Blocked");
   }
   if (ContentContainsAny(lowered, {"in progress", "active", "running"})) {
-    kobql += "state:InProgress ";
+    stateFilters.emplace_back("InProgress");
   }
   if (ContentContainsAny(lowered, {"done", "closed", "complete"})) {
-    kobql += "state:Done ";
+    stateFilters.emplace_back("Done");
   }
+  std::vector<std::string> typeFilters;
   if (ContentContainsAny(lowered, {"subtask", "subtasks", "sub-task", "sub-tasks"})) {
-    kobql += "type:SubTask ";
+    typeFilters.emplace_back("SubTask");
   } else if (ContentContainsAny(lowered, {"task", "tasks"})) {
-    kobql += "type:Task ";
+    typeFilters.emplace_back("Task");
   }
   if (ContentContainsAny(lowered, {"bug", "bugs"})) {
-    kobql += "type:Bug ";
+    typeFilters.emplace_back("Bug");
   }
   if (ContentContainsAny(lowered, {"issue", "issues", "triage"})) {
-    kobql += "type:Issue ";
+    typeFilters.emplace_back("Issue");
   }
   if (ContentContainsAny(lowered, {"feature", "features"})) {
-    kobql += "type:Feature ";
+    typeFilters.emplace_back("Feature");
   }
   if (ContentContainsAny(lowered, {"topic", "topics"})) {
-    kobql += "type:Topic ";
+    typeFilters.emplace_back("Topic");
+  }
+
+  // Ambiguous phrases naming several states or types fail closed instead of
+  // silently AND-ing contradictory filters into an empty preview.
+  if (stateFilters.size() > 1 || typeFilters.size() > 1) {
+    const auto joinFilters = [](const std::vector<std::string>& filters) {
+      std::string joined;
+      for (const auto& filter : filters) {
+        joined += (joined.empty() ? "" : ", ") + filter;
+      }
+      return joined;
+    };
+    response["error"] = "Ambiguous command phrase: multiple " +
+                        std::string(stateFilters.size() > 1 ? "state" : "type") +
+                        " filters (" +
+                        joinFilters(stateFilters.size() > 1 ? stateFilters
+                                                            : typeFilters) +
+                        "); refine to a single value";
+    return response;
+  }
+
+  std::string kobql;
+  for (const auto& state : stateFilters) {
+    kobql += "state:" + state + " ";
+  }
+  for (const auto& type : typeFilters) {
+    kobql += "type:" + type + " ";
   }
 
   if (kobql.empty()) {
